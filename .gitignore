@@ -1,0 +1,73 @@
+# --------------------------------------------------------------------
+# ShadowPay — root .gitignore
+# Sub-projects (`contracts/`, `web/`) ship their own ignore files;
+# this file covers the OS / IDE / cross-cutting noise.
+# --------------------------------------------------------------------
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Editor / IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.recommended.json
+*.swp
+*.swo
+*~
+
+# Logs / temp
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.pid
+*.seed
+*.pid.lock
+tmp/
+temp/
+
+# Defense-in-depth — never commit any .env even at the repo root.
+# Sub-project .gitignores already cover this; this is belt + suspenders.
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Build outputs (sub-projects also ignore these)
+**/node_modules/
+**/.next/
+**/out/
+**/build/
+**/dist/
+**/coverage/
+**/artifacts/
+**/cache/
+**/typechain-types/
+**/types/
+**/fhevmTemp/
+
+# TypeScript
+**/*.tsbuildinfo
+
+# Hardhat
+**/deployments/
+
+# Cursor / AI assistants
+.cursor/
+.aider*
+.claude/
+.codex/
+
+# Local-only screenshots / scratch
+*.local
+scratch/
+
+# Lockfiles you choose NOT to commit (we keep package-lock.json)
+**/yarn.lock
+**/pnpm-lock.yaml

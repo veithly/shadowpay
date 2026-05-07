@@ -1,0 +1,33 @@
+# Normalize line endings — repo authoritative is LF, Windows checkouts auto-CRLF.
+* text=auto eol=lf
+
+# Solidity, JS/TS, JSON, MD, YAML — text
+*.sol     text eol=lf
+*.ts      text eol=lf
+*.tsx     text eol=lf
+*.js      text eol=lf
+*.jsx     text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.css     text eol=lf
+*.svg     text eol=lf
+
+# Binaries — never normalize
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.webp    binary
+*.ico     binary
+*.pdf     binary
+*.woff    binary
+*.woff2   binary
+
+# Generated artifacts (linguist hides them in PR diffs / language stats)
+contracts/artifacts/**          linguist-generated
+contracts/cache/**              linguist-generated
+contracts/typechain-types/**    linguist-generated
+web/.next/**                    linguist-generated
+web/src/lib/abi/**.json         linguist-generated
