@@ -14,6 +14,7 @@ import {
   Lock,
   Unlock,
   ChevronRight,
+  CheckCircle2,
 } from "lucide-react";
 import {
   Button,
@@ -23,10 +24,11 @@ import {
   EmptyState,
   Pill,
   Skeleton,
-  Stat,
 } from "@/components/ui";
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { EncryptedBalance } from "@/components/encrypted-balance";
+import { CopyableAddress } from "@/components/copyable";
+import { NetworkBanner } from "@/components/network-banner";
 import { ADDRESSES, PAYROLL_VAULT_ABI } from "@/lib/contracts";
 import {
   useCompaniesForAuditor,
@@ -34,7 +36,7 @@ import {
   useStreamsForCompany,
   type CompanyView,
 } from "@/lib/hooks";
-import { fmtTime, shortAddr } from "@/lib/utils";
+import { friendlyError, humanDuration, relativeTime } from "@/lib/utils";
 
 const VAULT = ADDRESSES.sepolia.PayrollVault as Address;
 
@@ -55,21 +57,31 @@ export default function AuditorPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
       <Header />
-      {!isConnected && <ConnectPrompt message="Connect the auditor wallet to view assigned companies." />}
+      <NetworkBanner />
+      {!isConnected && <ConnectPrompt message="Connect the auditor wallet to view your assigned companies." />}
       {isConnected && (
         <div className="grid lg:grid-cols-[280px_1fr] gap-6 mt-8">
           <Card>
             <CardHeader
               title="Assigned companies"
-              subtitle={`${companies.data.length} tenant${companies.data.length === 1 ? "" : "s"} delegated`}
+              subtitle={
+                companies.data.length === 0
+                  ? "Nothing delegated yet"
+                  : `${companies.data.length} company${companies.data.length === 1 ? "" : "s"} delegated to you`
+              }
               icon={<FileSearch className="size-4" />}
-              right={<button onClick={companies.refresh} className="text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer"><RefreshCw className="size-4" /></button>}
+              right={
+                <button onClick={companies.refresh} className="text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer" title="Refresh from chain">
+                  <RefreshCw className="size-4" />
+                </button>
+              }
             />
             <div className="px-3 pb-3 pt-2 space-y-1">
               {companies.loading && <Skeleton className="h-12" />}
               {!companies.loading && companies.data.length === 0 && (
-                <div className="text-[13px] text-[var(--text-3)] px-2 py-3">
-                  No companies have assigned this address as auditor yet.
+                <div className="text-[13px] text-[var(--text-3)] px-2 py-3 leading-relaxed">
+                  No companies have assigned this address as auditor yet. Ask the employer to add your wallet
+                  when they create their company.
                 </div>
               )}
               {companies.data.map((c) => (
@@ -77,12 +89,14 @@ export default function AuditorPage() {
                   key={c.id.toString()}
                   onClick={() => setSelectedId(c.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] text-left cursor-pointer transition-colors ${
-                    selectedId === c.id ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"
+                    selectedId === c.id ? "bg-[var(--surface-3)] shadow-[var(--shadow-sm)]" : "hover:bg-[var(--surface-2)]"
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="text-[14px] font-medium truncate">{c.name || `Company #${c.id}`}</div>
-                    <div className="text-[11px] text-[var(--text-3)] font-mono truncate">id {c.id.toString()} · owner {shortAddr(c.owner)}</div>
+                    <div className="text-[11px] text-[var(--text-3)] truncate">
+                      run by {c.owner.slice(0, 6)}…{c.owner.slice(-4)}
+                    </div>
                   </div>
                   <ChevronRight className={`size-4 ${selectedId === c.id ? "text-[var(--primary)]" : "text-[var(--text-3)]"}`} />
                 </button>
@@ -94,7 +108,11 @@ export default function AuditorPage() {
             {selected ? (
               <CompanyAuditView company={selected} />
             ) : (
-              <EmptyState icon={<Building2 className="size-5" />} title="Pick a company on the left." />
+              <EmptyState
+                icon={<Building2 className="size-5" />}
+                title="Pick a company on the left"
+                hint="Each tenant exposes its own audit timeline. Decryption is granular — by period, never live."
+              />
             )}
           </div>
         </div>
@@ -109,8 +127,8 @@ function Header() {
       <Pill tone="violet" className="mb-3"><FileSearch className="size-3" /> Auditor view</Pill>
       <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Compliance without surveillance.</h1>
       <p className="mt-2 text-[var(--text-2)] max-w-2xl">
-        Once an audit period closes and the configured delay elapses, you may unlock that period&rsquo;s encrypted
-        aggregates. Earlier and later periods stay sealed forever.
+        Once a reporting period closes and its delay elapses, you can unlock the totals for that period only —
+        with one wallet signature. Past unlocks stay yours; future periods stay sealed.
       </p>
     </div>
   );
@@ -125,7 +143,6 @@ function CompanyAuditView({ company }: { company: CompanyView }) {
   const now = Math.floor(Date.now() / 1000);
   const currentPeriod = periodLengthSec > 0 ? Math.floor((now - Number(company.genesis)) / periodLengthSec) : 0;
 
-  // Build a window of last 8 closed periods + the current one.
   const periods = useMemo(() => {
     const arr: { id: number; start: number; end: number; unlocksAt: number; closed: boolean; unlockable: boolean }[] = [];
     const start0 = Number(company.genesis);
@@ -141,30 +158,43 @@ function CompanyAuditView({ company }: { company: CompanyView }) {
   }, [company.genesis, periodLengthSec, auditDelaySec, currentPeriod, now]);
 
   const unlockedSet = useMemo(() => new Set(unlocks.data.map((u) => u.periodId.toString())), [unlocks.data]);
+  const unlockableCount = periods.filter((p) => p.unlockable && !unlockedSet.has(p.id.toString())).length;
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader
           title={
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span>{company.name || `Company #${company.id}`}</span>
-              <Pill tone="info">period {periodLengthSec / 86400}d · delay {auditDelaySec / 86400}d</Pill>
+              <Pill tone="info">Period {humanDuration(company.periodLength)}</Pill>
+              <Pill tone="amber">Audit delay {humanDuration(company.auditDelay)}</Pill>
             </div>
           }
           subtitle={
-            <span className="font-mono text-[12px]">
-              owner {shortAddr(company.owner, 6)} · auditor {shortAddr(company.auditor, 6)} · genesis {fmtTime(company.genesis)}
+            <span className="text-[12px] inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-2)]">
+              <span className="text-[var(--text-3)]">Owner</span>
+              <CopyableAddress address={company.owner} chars={4} />
+              <span className="text-[var(--text-3)]">·</span>
+              <span>Streaming since {relativeTime(company.genesis)}</span>
             </span>
           }
           icon={<ShieldCheck className="size-4" />}
         />
         <CardBody>
-          <div className="text-[13px] text-[var(--text-2)] mb-4 leading-relaxed">
-            You can <span className="font-medium text-[var(--text-1)]">unlock</span> a closed period to grant
-            yourself permanent ACL on its encrypted aggregates. Decryption then happens locally with one
-            EIP-712 signature.
-          </div>
+          {unlockableCount > 0 ? (
+            <div className="text-[13px] mb-4 px-3.5 py-2.5 rounded-[10px] bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface))] border border-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-[var(--text-1)] flex items-center gap-2">
+              <Unlock className="size-4 text-[var(--accent-deep)]" />
+              <span>
+                {unlockableCount} period{unlockableCount === 1 ? "" : "s"} ready to unlock — one wallet signature each.
+              </span>
+            </div>
+          ) : (
+            <div className="text-[13px] text-[var(--text-2)] mb-4 leading-relaxed">
+              You can unlock a closed period below. Each unlock is one wallet signature and grants permanent
+              read access to that period&rsquo;s totals — never to live payroll.
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="table">
@@ -172,9 +202,9 @@ function CompanyAuditView({ company }: { company: CompanyView }) {
                 <tr>
                   <th>Period</th>
                   <th>Window</th>
-                  <th>Unlocks at</th>
+                  <th>When unlockable</th>
                   <th>Status</th>
-                  <th>Encrypted total paid</th>
+                  <th>Total paid (USDT)</th>
                   <th></th>
                 </tr>
               </thead>
@@ -199,14 +229,20 @@ function CompanyAuditView({ company }: { company: CompanyView }) {
       </Card>
 
       <Card>
-        <CardHeader title="Per-stream period totals (after unlock)" subtitle="Issue individual W-2 / 1099-style statements without seeing live payroll." icon={<FileSearch className="size-4" />} />
+        <CardHeader
+          title="Per-employee totals"
+          subtitle="Issue W-2 / 1099-style statements without ever seeing live salaries."
+          icon={<FileSearch className="size-4" />}
+        />
         <CardBody>
-          {streams.loading ? <Skeleton className="h-24" /> : streams.data.length === 0 ? (
-            <EmptyState icon={<Lock className="size-5" />} title="No streams in this company yet." />
+          {streams.loading ? (
+            <Skeleton className="h-24" />
+          ) : streams.data.length === 0 ? (
+            <EmptyState icon={<Lock className="size-5" />} title="No employees on this tenant yet." />
           ) : (
-            <div className="text-[13px] text-[var(--text-3)]">
-              Click <span className="font-medium text-[var(--text-1)]">Unlock</span> on a closed period to populate
-              per-stream cleartext below. Each row is permanent for this auditor.
+            <div className="text-[13px] text-[var(--text-2)] leading-relaxed">
+              Once you unlock a period above, per-employee totals become decryptable from your wallet for that
+              window only. ShadowPay never reveals live salaries — only what was actually paid out.
             </div>
           )}
         </CardBody>
@@ -233,8 +269,6 @@ function PeriodRow({
   const { writeContractAsync, isPending } = useWriteContract();
   const [periodHandle, setPeriodHandle] = useState<`0x${string}` | null>(null);
 
-  // Once we know it's unlocked (or just always for closed periods), fetch the
-  // periodPaid handle so the UI can render the encrypted-balance chip.
   useEffect(() => {
     if (!client || (!unlocked && !period.closed)) return;
     let cancelled = false;
@@ -248,7 +282,7 @@ function PeriodRow({
         }) as `0x${string}`;
         if (!cancelled) setPeriodHandle(h);
       } catch {
-        // ignore — handle just doesn't exist yet (period had no claims)
+        // handle doesn't exist yet — silently ignore
       }
     })();
     return () => { cancelled = true; };
@@ -264,43 +298,52 @@ function PeriodRow({
         args: [company.id, BigInt(period.id), streamIds],
       });
       await client?.waitForTransactionReceipt({ hash: tx });
-      toast.success(`Period ${period.id} unlocked`, { description: "ACL granted on period + per-stream totals." });
+      toast.success(`Period ${period.id} unlocked`, { description: "You can now decrypt this period's totals from any of your devices." });
       onUnlocked();
-    } catch (e: any) {
-      toast.error("Unlock failed", { description: e?.shortMessage || e?.message });
+    } catch (e) {
+      toast.error("Couldn't unlock the period", { description: friendlyError(e) });
     }
   }
 
   const status = unlocked ? (
     <Pill tone="success"><Unlock className="size-3" /> Unlocked</Pill>
   ) : period.unlockable ? (
-    <Pill tone="amber"><Clock className="size-3" /> Unlockable now</Pill>
+    <Pill tone="amber"><Clock className="size-3" /> Ready to unlock</Pill>
   ) : period.closed ? (
-    <Pill tone="info"><Clock className="size-3" /> Awaiting delay</Pill>
+    <Pill tone="info"><Clock className="size-3" /> Waiting on audit delay</Pill>
   ) : (
-    <Pill><Clock className="size-3" /> Current period</Pill>
+    <Pill><Clock className="size-3" /> In progress</Pill>
   );
+
+  const unlockTimeLabel = period.unlockable
+    ? "available now"
+    : relativeTime(period.unlocksAt);
 
   return (
     <tr>
-      <td className="font-mono text-[var(--text-2)]">#{period.id}</td>
-      <td className="text-[12px] text-[var(--text-3)]">
-        {fmtTime(period.start)}<br />→ {fmtTime(period.end)}
+      <td className="font-medium text-[var(--text-1)]">#{period.id}</td>
+      <td className="text-[12px] text-[var(--text-3)] leading-snug">
+        <div>{relativeTime(period.start)}</div>
+        <div>→ {period.closed ? relativeTime(period.end) : `ends ${relativeTime(period.end)}`}</div>
       </td>
-      <td className="text-[12px] font-mono">{fmtTime(period.unlocksAt)}</td>
+      <td className="text-[12px] text-[var(--text-2)]">
+        {unlockTimeLabel}
+      </td>
       <td>{status}</td>
       <td>
         {unlocked && periodHandle ? (
           <EncryptedBalance handle={periodHandle} />
         ) : period.closed && periodHandle ? (
-          <span className="text-[12px] text-[var(--text-3)] font-mono">handle ready · unlock to decrypt</span>
+          <span className="text-[12px] text-[var(--text-3)]">unlock to reveal</span>
         ) : (
           <span className="text-[12px] text-[var(--text-3)]">—</span>
         )}
       </td>
       <td>
         {unlocked ? (
-          <Pill tone="success">Done</Pill>
+          <span className="inline-flex items-center gap-1 text-[12px] text-[var(--success)]">
+            <CheckCircle2 className="size-3.5" /> Decryptable
+          </span>
         ) : period.unlockable ? (
           <Button size="sm" variant="accent" onClick={unlock} loading={isPending} iconLeft={<Unlock className="size-3.5" />}>
             Unlock

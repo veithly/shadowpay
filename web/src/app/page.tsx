@@ -46,7 +46,7 @@ export default function LandingPage() {
           >
             Encrypted salary streams.
             <br />
-            <span className="bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#A78BFA] bg-clip-text text-transparent">
+            <span className="text-brand-gradient">
               Auditors still satisfied.
             </span>
           </motion.h1>
@@ -232,7 +232,7 @@ export default function LandingPage() {
               </h3>
               <p className="mt-4 text-[var(--text-2)] max-w-xl">
                 The PayrollVault is deployed at{" "}
-                <EncryptedValue className="!text-[var(--text-2)] !border-white/10 !bg-white/5">
+                <EncryptedValue className="!text-[var(--text-2)] !border-[var(--border)] !bg-[var(--surface-2)]">
                   {shortAddr(ADDRESSES.sepolia.PayrollVault, 6)}
                 </EncryptedValue>
                 . Open the console with your MetaMask, mint some test USDT, and stream a salary in &lt; 60 seconds.
@@ -274,7 +274,7 @@ function MicroStat({ icon, label, value, tone }: { icon: React.ReactNode; label:
     : "text-[#86EFAC]";
   return (
     <div className="card px-3.5 py-3 flex items-center gap-3">
-      <div className={`size-8 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center ${toneCls}`}>{icon}</div>
+      <div className={`size-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center ${toneCls}`}>{icon}</div>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-[var(--text-3)]">{label}</div>
         <div className="font-semibold text-[14px] text-[var(--text-1)]">{value}</div>
@@ -284,13 +284,17 @@ function MicroStat({ icon, label, value, tone }: { icon: React.ReactNode; label:
 }
 
 function RoleCard({ num, icon, title, points, href, cta, tone }: { num: string; icon: React.ReactNode; title: string; points: string[]; href: string; cta: string; tone: "amber" | "info" | "violet" }) {
-  const haloCls = tone === "amber" ? "from-[#F59E0B]/30 via-[#F59E0B]/0" : tone === "info" ? "from-[#38BDF8]/30 via-[#38BDF8]/0" : "from-[#A78BFA]/30 via-[#A78BFA]/0";
+  const haloCls = tone === "amber"
+    ? "from-[#E8A317]/35 via-[#E8A317]/0"
+    : tone === "info"
+    ? "from-[#C99000]/30 via-[#C99000]/0"
+    : "from-[#3A2818]/20 via-[#3A2818]/0";
   return (
     <div className="card relative overflow-hidden">
       <div className={`absolute -top-24 -right-24 size-64 rounded-full bg-gradient-radial ${haloCls} blur-3xl opacity-70`} />
       <div className="px-5 pt-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="size-9 rounded-[10px] bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[var(--text-2)]">{icon}</div>
+          <div className="size-9 rounded-[10px] bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text-2)]">{icon}</div>
           <div className="text-[15px] font-semibold tracking-tight">{title}</div>
         </div>
         <span className="font-mono text-[13px] text-[var(--text-3)]">{num}</span>
@@ -298,7 +302,7 @@ function RoleCard({ num, icon, title, points, href, cta, tone }: { num: string; 
       <ul className="px-5 pt-4 pb-5 space-y-2.5">
         {points.map((p, i) => (
           <li key={i} className="text-[14px] text-[var(--text-2)] leading-relaxed flex gap-2">
-            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--primary)]/70" />
+            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--primary)]" />
             <span dangerouslySetInnerHTML={{ __html: p }} />
           </li>
         ))}
@@ -315,7 +319,7 @@ function RoleCard({ num, icon, title, points, href, cta, tone }: { num: string; 
 function FeatureCard({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
     <div className="card px-5 py-5 flex flex-col gap-3 hover:border-[var(--border-strong)] transition-colors">
-      <div className="size-9 rounded-[10px] bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[var(--primary)]">{icon}</div>
+      <div className="size-9 rounded-[10px] bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--primary)]">{icon}</div>
       <div className="font-semibold tracking-tight text-[15px]">{title}</div>
       <p className="text-[14px] leading-relaxed text-[var(--text-2)]" dangerouslySetInnerHTML={{ __html: body }} />
     </div>
@@ -324,7 +328,7 @@ function FeatureCard({ icon, title, body }: { icon: React.ReactNode; title: stri
 
 function SmallStat({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="rounded-[12px] border border-white/[0.07] bg-white/[0.03] px-4 py-3.5">
+    <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
       <div className="text-[11px] uppercase tracking-wider text-[var(--text-3)]">{label}</div>
       <div className={`text-lg font-semibold mt-0.5 ${mono ? "font-mono" : ""}`}>{value}</div>
     </div>
@@ -334,18 +338,18 @@ function SmallStat({ label, value, mono }: { label: string; value: string; mono?
 function CipherMockup() {
   return (
     <div className="glass-strong rounded-[18px] p-3">
-      <div className="rounded-[14px] bg-[var(--surface)]/80 border border-white/[0.06] overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.06] text-[12px] text-[var(--text-3)]">
+      <div className="rounded-[14px] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-[var(--border)] text-[12px] text-[var(--text-3)]">
           <div className="flex gap-1.5">
-            <span className="size-2.5 rounded-full bg-[#F87171]/70" />
-            <span className="size-2.5 rounded-full bg-[#FBBF24]/70" />
-            <span className="size-2.5 rounded-full bg-[#34D399]/70" />
+            <span className="size-2.5 rounded-full bg-[#D86D5A]" />
+            <span className="size-2.5 rounded-full bg-[#E8A317]" />
+            <span className="size-2.5 rounded-full bg-[#7DA63B]" />
           </div>
           <span className="ml-3 font-mono">PayrollVault.sol → on-chain state</span>
         </div>
         <div className="grid md:grid-cols-3 gap-0">
           {DEMO_ROWS.map((row, idx) => (
-            <div key={idx} className={`p-5 ${idx > 0 ? "md:border-l" : ""} border-white/[0.05] flex flex-col gap-3`}>
+            <div key={idx} className={`p-5 ${idx > 0 ? "md:border-l" : ""} border-[var(--border)] flex flex-col gap-3`}>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] uppercase tracking-wider text-[var(--text-3)]">{row.label}</span>
                 <Pill tone={row.tone}>{row.tag}</Pill>

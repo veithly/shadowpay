@@ -1,13 +1,13 @@
 "use client";
 
-import { Eye, EyeOff, Loader2, Lock, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Lock, AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { useAccount, useSignTypedData } from "wagmi";
 import { toast } from "sonner";
 import type { Address } from "viem";
 import { userDecryptHandles } from "@/lib/zama";
 import { ADDRESSES, USDT_DECIMALS } from "@/lib/contracts";
-import { formatUSDT, shortHex } from "@/lib/utils";
+import { formatUSDT, friendlyError } from "@/lib/utils";
 import { Button, EncryptedValue } from "@/components/ui";
 
 type Props = {
@@ -51,10 +51,10 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
       else if (typeof value === "string") setCleartext(BigInt(value));
       else if (typeof value === "boolean") setCleartext(value ? 1n : 0n);
       else throw new Error("unexpected cleartext type");
-    } catch (e: any) {
-      const msg = e?.shortMessage || e?.message || "Decryption failed.";
+    } catch (e) {
+      const msg = friendlyError(e);
       setErr(msg);
-      toast.error("Could not decrypt", { description: msg });
+      toast.error("Couldn't reveal that number", { description: msg });
     } finally {
       setBusy(false);
     }
@@ -62,8 +62,8 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
 
   if (isUninitialized) {
     return (
-      <div className="flex items-center gap-2 text-[var(--text-3)] text-sm">
-        <Lock className="size-3.5" /> uninitialised
+      <div className="flex items-center gap-2 text-[var(--text-3)] text-[13px]">
+        <Lock className="size-3.5" /> not set yet
       </div>
     );
   }
@@ -80,7 +80,7 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
         <span className="font-mono text-[15px] font-semibold text-[var(--text-1)]">{text}</span>
         <button
           onClick={() => setCleartext(null)}
-          title="Hide cleartext"
+          title="Hide again"
           className="text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
         >
           <EyeOff className="size-4" />
@@ -90,17 +90,17 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <EncryptedValue className="!font-mono">{shortHex(handle, 6)}</EncryptedValue>
+    <div className="flex items-center gap-2 flex-wrap">
+      <EncryptedValue className="!font-mono">encrypted</EncryptedValue>
       <Button
         variant="ghost"
         size="sm"
         onClick={decrypt}
         loading={busy}
         iconLeft={!busy ? <Eye className="size-3.5" /> : undefined}
-        title="Sign EIP-712 + decrypt locally"
+        title="Reveal this value with a single wallet signature"
       >
-        Decrypt
+        Reveal
       </Button>
       {err && (
         <span className="text-[12px] text-[var(--danger)] flex items-center gap-1">

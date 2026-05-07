@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ShadowPay — Poster 1920x1080</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="_brand.css" />
+<style>
+  body { width: 1920px; height: 1080px; }
+  .stage {
+    width: 1920px; height: 1080px;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    align-items: center;
+    padding: 80px 96px 120px;
+    gap: 60px;
+  }
+  .left {
+    display: flex; flex-direction: column;
+    gap: 24px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; }
+  .brand-row {
+    display: flex; align-items: center; gap: 18px;
+    margin-bottom: 4px;
+  }
+  .brand-row .mark {
+    width: 92px; height: 92px;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+  .brand-row .name {
+    font-size: 56px; font-weight: 800; letter-spacing: -0.02em;
+    color: var(--text-1);
+  }
+  h1 {
+    font-size: 96px; line-height: 0.96;
+    font-weight: 800; letter-spacing: -0.035em;
+    color: var(--text-1);
+  }
+  h1 .second {
+    display: block;
+    margin-top: 6px;
+  }
+  .lede {
+    font-size: 22px; line-height: 1.45;
+    color: var(--text-2);
+    max-width: 880px;
+    font-weight: 400;
+  }
+  .lede em { color: var(--text-1); font-style: italic; font-weight: 500; }
+  .stack {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    margin-top: 12px;
+  }
+  .stack .pill { font-size: 14px; padding: 8px 16px; }
+  .stack .pill.brand {
+    background: var(--accent);
+    color: var(--surface);
+    border-color: var(--accent);
+  }
+  .stack .pill.saffron {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-deep) 100%);
+    color: #1A1100;
+    border-color: var(--primary-deep);
+    font-weight: 600;
+  }
+  .right {
+    position: relative;
+    height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mock {
+    width: 700px;
+    border-radius: 22px;
+    overflow: hidden;
+    transform: rotate(-1.5deg);
+  }
+  .mock-bar {
+    height: 44px;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 18px;
+    background: var(--surface-3);
+    border-bottom: 1px solid var(--border-strong);
+  }
+  .mock-bar .dot { width: 12px; height: 12px; border-radius: 999px; }
+  .mock-bar .label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px; color: var(--text-3);
+    margin-left: 14px;
+  }
+  .mock-body {
+    background: var(--surface);
+    padding: 28px 26px 32px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .row {
+    display: grid; grid-template-columns: 0.45fr 1fr 0.6fr;
+    align-items: center; gap: 16px;
+    padding: 18px 18px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .row .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); font-weight: 600; }
+  .row .val { font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--text-2); }
+  .row .badge {
+    justify-self: end;
+    font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .b-fhe { background: rgba(232, 163, 23, 0.18); color: var(--primary-deep); border: 1px solid rgba(184, 134, 11, 0.45); }
+  .b-locked { background: rgba(74, 62, 48, 0.10); color: var(--accent); border: 1px solid rgba(74, 62, 48, 0.20); }
+  .b-cleartext { background: rgba(110, 143, 46, 0.18); color: #4D6720; border: 1px solid rgba(110, 143, 46, 0.40); }
+
+  .footer-strip {
+    position: fixed;
+    left: 96px; right: 96px; bottom: 48px;
+    z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 14px; color: var(--text-2);
+    font-family: "JetBrains Mono", monospace;
+    letter-spacing: 0.04em;
+  }
+  .footer-strip .url { color: var(--text-2); font-weight: 500; }
+  .footer-strip .right-meta { display: flex; align-items: center; gap: 16px; }
+  .footer-strip .right-meta .dot { width: 6px; height: 6px; background: var(--success); border-radius: 999px; }
+</style>
+</head>
+<body class="bg-warm">
+  <div class="stage">
+    <div class="left">
+      <div class="brand-row">
+        <div class="mark">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="92" height="92">
+            <defs>
+              <linearGradient id="p-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#F0BC4A"/><stop offset="55%" stop-color="#E8A317"/><stop offset="100%" stop-color="#B8860B"/>
+              </linearGradient>
+              <linearGradient id="p-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.35"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="64" height="64" rx="16" ry="16" fill="url(#p-grad)"/>
+            <rect x="0" y="0" width="64" height="64" rx="16" ry="16" fill="url(#p-glow)"/>
+            <g transform="translate(14 12)">
+              <path d="M18 0 L34 6 V20 C34 30 27 38 18 42 C9 38 2 30 2 20 V6 L18 0 Z" stroke="#3A2818" stroke-width="1.5" fill="#3A2818" fill-opacity="0.96"/>
+              <rect x="11" y="20" width="14" height="12" rx="2" fill="#F5EFE0"/>
+              <path d="M14 20 V16 C14 13.5 16 11.5 18 11.5 C20 11.5 22 13.5 22 16 V20" stroke="#F5EFE0" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <circle cx="18" cy="26" r="1.6" fill="#3A2818"/>
+              <rect x="17.3" y="26" width="1.4" height="3.2" fill="#3A2818"/>
+            </g>
+          </svg>
+        </div>
+        <div class="name">ShadowPay</div>
+      </div>
+
+      <div class="pills">
+        <span class="pill" style="background: rgba(232,163,23,0.12); border-color: rgba(184,134,11,0.55); color: var(--primary-deep); font-weight: 600;">
+          ⬩ OpenBuild × Zama Bounty · 5,000 cUSDT
+        </span>
+      </div>
+
+      <h1>
+        Encrypted salary streams.
+        <span class="second brand-gradient-text">Auditors still satisfied.</span>
+      </h1>
+
+      <p class="lede">
+        The first onchain payroll where every salary rate, accrual and aggregate stays <em>encrypted at all times</em> — yet a tax authority can prove the company paid taxes on time. Powered by Zama's Fully Homomorphic Encryption Virtual Machine.
+      </p>
+
+      <div class="stack">
+        <span class="pill saffron">Encrypted by default</span>
+        <span class="pill brand">euint64 + ACL</span>
+        <span class="pill">Live on Sepolia</span>
+        <span class="pill">Next.js 16 · Solidity 0.8.27</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="mock glass-strong">
+        <div class="mock-bar">
+          <span class="dot" style="background:#D86D5A"></span>
+          <span class="dot" style="background:#E8A317"></span>
+          <span class="dot" style="background:#7DA63B"></span>
+          <span class="label">PayrollVault.sol  →  on-chain state</span>
+        </div>
+        <div class="mock-body">
+          <div class="row">
+            <div>
+              <div class="lbl">Stream #42</div>
+              <div class="lbl" style="opacity:0.55; margin-top:4px;">ratePerSecond</div>
+            </div>
+            <div class="val">0xa1b3 5f02 fe88 …  c1d4 87a9 f72c</div>
+            <span class="badge b-fhe">FHE · euint64</span>
+          </div>
+          <div class="row">
+            <div>
+              <div class="lbl">Company #1</div>
+              <div class="lbl" style="opacity:0.55; margin-top:4px;">paidTotal</div>
+            </div>
+            <div class="val">0x4d99 06ee 33aa …  9f1c d710 8e21</div>
+            <span class="badge b-fhe">FHE · sum</span>
+          </div>
+          <div class="row">
+            <div>
+              <div class="lbl">Auditor view</div>
+              <div class="lbl" style="opacity:0.55; margin-top:4px;">Q3 2026 totals</div>
+            </div>
+            <div class="val" style="color: var(--text-3)">— sealed for 12 d 04 h —</div>
+            <span class="badge b-locked">Time-locked</span>
+          </div>
+          <div class="row">
+            <div>
+              <div class="lbl">Claim #1814</div>
+              <div class="lbl" style="opacity:0.55; margin-top:4px;">finalized payout</div>
+            </div>
+            <div class="val" style="color: #4D6720;">42.91 USDT  ✓ public-decrypt</div>
+            <span class="badge b-cleartext">Clear · 1×</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-strip">
+    <span class="url">github.com/&lt;org&gt;/ShadowPay  ·  built for Zama FHEVM</span>
+    <span class="right-meta">
+      <span class="dot"></span>
+      Deployed: Sepolia · 0xbd16E1…59BA13
+    </span>
+  </div>
+</body>
+</html>

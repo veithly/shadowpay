@@ -23,7 +23,7 @@ export function SiteHeader() {
             <BrandMark size={32} className="rounded-[9px] shadow-lg transition-transform group-hover:scale-[1.03]" />
             <div className="font-semibold tracking-tight">
               ShadowPay
-              <span className="ml-2 align-middle inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--text-3)] border border-white/[0.08] rounded-md px-1.5 py-0.5">
+              <span className="ml-2 align-middle inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--text-2)] border border-[var(--border-strong)] rounded-md px-1.5 py-0.5">
                 FHE
               </span>
             </div>
@@ -39,8 +39,8 @@ export function SiteHeader() {
                   className={cn(
                     "px-3 py-1.5 rounded-lg cursor-pointer transition-colors",
                     active
-                      ? "bg-white/[0.07] text-[var(--text-1)]"
-                      : "text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-white/[0.04]",
+                      ? "bg-[var(--surface-3)] text-[var(--text-1)] shadow-[var(--shadow-sm)]"
+                      : "text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--surface-2)]",
                   )}
                 >
                   {n.label}

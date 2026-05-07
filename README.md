@@ -5,11 +5,12 @@
 <h1 align="center">ShadowPay — Confidential Onchain Payroll on Zama FHEVM</h1>
 
 <p align="center">
-  <a href="https://sepolia.etherscan.io/address/0xbd16E1209Dd9c64EC087192ecE6595092c59BA13"><img alt="Sepolia" src="https://img.shields.io/badge/Sepolia-PayrollVault%20deployed-F59E0B?style=flat-square&logo=ethereum&logoColor=white"></a>
-  <img alt="FHEVM" src="https://img.shields.io/badge/Zama%20FHEVM-Solidity%200.8.27-8B5CF6?style=flat-square">
-  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square">
-  <img alt="Bounty" src="https://img.shields.io/badge/OpenBuild%20%C3%97%20Zama-5%2C000%20cUSDT-F59E0B?style=flat-square">
+  <a href="https://sepolia.etherscan.io/address/0xbd16E1209Dd9c64EC087192ecE6595092c59BA13"><img alt="Sepolia" src="https://img.shields.io/badge/Sepolia-PayrollVault%20deployed-E8A317?style=flat-square&logo=ethereum&logoColor=white"></a>
+  <img alt="FHEVM" src="https://img.shields.io/badge/Zama%20FHEVM-Solidity%200.8.27-3A2818?style=flat-square">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-1A1611?style=flat-square&logo=next.js">
+  <img alt="Hyperframes" src="https://img.shields.io/badge/Hyperframes-HTML%20%E2%80%A2%20GSAP-B8860B?style=flat-square">
+  <img alt="License" src="https://img.shields.io/badge/license-BSD--3--Clause--Clear-6E8F2E?style=flat-square">
+  <img alt="Bounty" src="https://img.shields.io/badge/OpenBuild%20%C3%97%20Zama-5%2C000%20cUSDT-E8A317?style=flat-square">
 </p>
 
 > **Salaries are the most sensitive data inside any company.**
@@ -48,13 +49,27 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
+## 45-second product film
+
+<p align="center">
+  <a href="assets/demo.mp4">
+    <img src="assets/demo-thumbnail.png" alt="ShadowPay product film — click to watch the 45-second explainer (1920×1080 MP4)" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub><b>The full <a href="assets/demo.mp4">1920×1080 MP4</a></b> is committed alongside an <a href="assets/demo.gif">animated GIF</a> preview. The film is rendered programmatically from a single HTML/GSAP composition with <a href="https://hyperframes.heygen.com">Hyperframes</a> — see <code>video-hyperframes/index.html</code> for the source.</sub>
+</p>
+
+---
+
 ## Screens
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="assets/screenshots/01-hero.png" alt="Landing hero — Encrypted salary streams. Auditors still satisfied." />
-      <p align="center"><sub><b>Landing hero</b> — gradient headline, sticky glass nav, OpenBuild × Zama bounty pill.</sub></p>
+      <p align="center"><sub><b>Landing hero</b> — saffron gradient headline, warm ivory glass nav, OpenBuild × Zama bounty pill.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/screenshots/02-cipher-mockup.png" alt="Ciphertext mockup card showing FHE handles for stream rate, company aggregate, and time-locked auditor view." />
@@ -67,18 +82,24 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
       <p align="center"><sub><b>Three-role lifecycle</b> — Employer, Employee, Auditor; one ciphertext, three perspectives.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/04-features.png" alt="Feature grid: ZK input proofs, real USDT settlement, multi-tenant vault." />
-      <p align="center"><sub><b>Why FHEVM</b> — ZK input proofs, real USDT settlement, multi-tenant by design.</sub></p>
+      <img src="assets/screenshots/04-features.png" alt="Feature grid: euint64 salary rates, per-handle ACL, time-locked compliance, ZK input proofs, real USDT settlement, multi-tenant vault." />
+      <p align="center"><sub><b>Why FHEVM</b> — euint64 rates, per-handle ACL, time-locked compliance, ZK input proofs, real USDT, multi-tenant by design.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <img src="assets/screenshots/05-final-cta.png" alt="Final CTA — Try the live demo on Sepolia, with deployed PayrollVault contract address and 30-day period / ≥1-day audit-delay parameters." />
+      <p align="center"><sub><b>Final CTA</b> — live <code>PayrollVault</code> on Sepolia · <code>euint64</code> · 30-day periods · ≥1 day audit delay.</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/05-final-cta.png" alt="Final CTA: Try the live demo on Sepolia, with deployed contract address." />
-      <p align="center"><sub><b>Final CTA</b> — try the live demo with the deployed Sepolia contract address.</sub></p>
+      <img src="assets/screenshots/06-employer-connect.png" alt="Employer Console wallet connect prompt — Run a confidential payroll." />
+      <p align="center"><sub><b>Employer Console</b> — connect prompt → mint USDT → create company → fund → create encrypted streams.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/06-employer-connect.png" alt="Employer Console wallet connect prompt." />
-      <p align="center"><sub><b>Employer Console</b> — connect prompt → mint USDT → create company → fund → create encrypted streams.</sub></p>
+      <img src="assets/screenshots/07-auditor-connect.png" alt="Auditor view wallet connect prompt — Compliance without surveillance." />
+      <p align="center"><sub><b>Auditor View</b> — &ldquo;Compliance without surveillance.&rdquo; Time-locked decrypts of per-period aggregates only.</sub></p>
     </td>
   </tr>
 </table>
@@ -107,20 +128,31 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 ShadowPay/
 ├── contracts/             # Hardhat workspace (Solidity ^0.8.27, FHEVM v0.9)
 │   ├── contracts/
-│   │   ├── PayrollVault.sol     # Core multi-tenant confidential payroll vault
-│   │   └── MockUSDT.sol         # Local-only mintable USDT (Sepolia uses Zama's)
+│   │   ├── PayrollVault.sol      # Core multi-tenant confidential payroll vault
+│   │   └── MockUSDT.sol          # Local-only mintable USDT (Sepolia uses Zama's)
 │   ├── deploy/01_deploy.ts
 │   ├── tasks/PayrollVault.ts
 │   ├── test/PayrollVault.ts
 │   └── hardhat.config.ts
-└── web/                   # Next.js 16 + Tailwind v4 + RainbowKit/wagmi
-    ├── src/app/           # App Router routes
-    │   ├── page.tsx           # Landing
-    │   ├── employer/          # Employer console
-    │   ├── employee/          # Employee portal
-    │   └── auditor/           # Auditor view
-    ├── src/components/    # UI primitives + EncryptedBalance + Site chrome
-    └── src/lib/           # Zama relayer wrapper, contracts ABIs, hooks
+├── web/                   # Next.js 16 + Tailwind v4 + RainbowKit/wagmi (Ivory + Saffron)
+│   ├── src/app/                  # App Router routes
+│   │   ├── page.tsx              # Landing
+│   │   ├── employer/             # Employer console
+│   │   ├── employee/             # Employee portal
+│   │   └── auditor/              # Auditor view
+│   ├── src/components/           # UI primitives + EncryptedBalance + Site chrome + BrandMark
+│   ├── src/lib/                  # Zama relayer wrapper, contracts ABIs, hooks
+│   └── scripts/marketing/        # Standalone HTML used to render poster/og/tile via Chrome headless
+├── video-hyperframes/     # 45s explainer film (Hyperframes · HTML + GSAP + Tailwind)
+│   ├── index.html                # Single-file composition with 5 scenes + seeded PRNG
+│   ├── package.json              # `npm run dev` / `check` / `render`
+│   └── demo.mp4                  # Last rendered MP4 (also copied to assets/demo.mp4)
+└── assets/                # Brand kit consumed by README + the Next.js app
+    ├── logo.svg, logo-wordmark.svg
+    ├── poster-1920x1080.png, og-card-1200x630.png, social-tile-1080x1080.png
+    ├── screenshots/01..07-*.png
+    ├── demo.mp4, demo.gif, demo-thumbnail.png
+    └── README.md                 # Asset map + regeneration recipes
 ```
 
 ---
@@ -153,6 +185,21 @@ npm run dev                # http://localhost:3000
 ### 3. End-to-end on Sepolia
 
 The `PayrollVault` is already deployed at the address above. Anyone with a Sepolia wallet + 0.05 ETH can run the full flow without redeploying. See `docs/DEMO_SCRIPT.md` for the recording steps.
+
+### 4. Re-render the explainer film (optional)
+
+```bash
+cd video-hyperframes
+npm run dev      # live preview at http://localhost:3002
+npm run check    # lint + validate + visual inspect
+npm run render   # writes ./demo.mp4 (1920×1080, 30 fps, 45 s)
+```
+
+`render` is fully programmatic — no After Effects, no manual screen
+recording. Hyperframes spawns headless Chrome workers (auto-downloaded into
+`~/.cache/hyperframes`), drives the GSAP timeline frame-by-frame, and pipes the
+PNG sequence through FFmpeg. Cipher scrambles use a seeded mulberry32 PRNG so
+renders are byte-identical across machines.
 
 ---
 
@@ -198,10 +245,26 @@ Earlier *and* later periods remain sealed. There is no admin override.
 - **Solidity ^0.8.27** with `@fhevm/solidity` v0.9 (`FHE`, `euint64`, `externalEuint64`).
 - **Hardhat** + `@fhevm/hardhat-plugin` for in-process FHEVM mock testing.
 - **Next.js 16** App Router + Server Components + Turbopack.
-- **Tailwind CSS 4** with a hand-rolled OLED dark glassmorphism design system.
+- **Tailwind CSS 4** + a hand-rolled **Ivory + Saffron** warm light glassmorphism design system (declared as CSS custom properties in `web/src/app/globals.css`).
 - **wagmi 2 / viem 2** for blockchain reads/writes.
-- **@rainbow-me/rainbowkit 2** for wallet UX.
+- **@rainbow-me/rainbowkit 2** (`lightTheme`) for wallet UX.
 - **@zama-fhe/relayer-sdk 0.4** for browser-side encryption + user/public decrypt round-trips.
+- **Hyperframes 0.5** (`HTML + GSAP + Tailwind` → MP4) for the 45-second explainer film. The whole composition is a single deterministic `index.html` rendered via headless Chrome and stitched with FFmpeg.
+
+### Design system — Ivory + Saffron
+
+| Token            | Value      | Where it shows up                                               |
+| ---------------- | ---------- | --------------------------------------------------------------- |
+| `--bg`           | `#F5EFE0`  | Page background (warm ivory)                                    |
+| `--surface`      | `#FAF6EC`  | Cards, footer, mockups                                          |
+| `--surface-2/3`  | `#EFE7D2` / `#E8DDC2` | Pills, hover states, table headers                  |
+| `--border`       | `#E5DCC4`  | Hairline rules                                                  |
+| `--primary`      | `#E8A317`  | Saffron — primary CTAs, brand mark gradient                     |
+| `--primary-deep` | `#B8860B`  | Saffron deep — hovered CTAs, brand mark stop                    |
+| `--accent`       | `#3A2818`  | Walnut — headline, brand mark shield interior                   |
+| `--text-1/2/3`   | `#1A1611` / `#4A3E30` / `#6B5D4A` | Espresso → cocoa → caramel text ramp     |
+| `--success`      | `#6E8F2E`  | Healthy-state badges, claim "42.91 USDT" reveal                 |
+| `--danger`       | `#B33A2C`  | Status-quo "Public · Anyone can see" leak banner                |
 
 ---
 

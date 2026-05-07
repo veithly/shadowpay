@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
   // Required since Next 16 enables Turbopack by default and refuses to
   // build when a `webpack` key is present without an explicit opt-out.
   turbopack: {},
+  // Allow dev tooling (headless Chrome, screenshot scripts, the cursor browser)
+  // to load /_next/* and /__nextjs_font/* from common loopback hosts. Without
+  // these, Next 16 blocks the HMR socket + Geist font on cross-origin loads
+  // and Framer Motion never animates from its initial `opacity: 0` state.
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "localhost",
+    "127.0.0.1:4013",
+    "localhost:4013",
+  ],
 };
 
 export default nextConfig;

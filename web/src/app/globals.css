@@ -1,34 +1,50 @@
 @import "tailwindcss";
 
 /* ────────────────────────────────────────────────────────────────────
-   ShadowPay Design System
-   Dark-first OLED + Glassmorphism · Fintech / Privacy-tech
+   ShadowPay Design System — "Ivory + Saffron"
+   Warm light fintech · luxury-paper aesthetic
    ──────────────────────────────────────────────────────────────────── */
 :root {
-  --bg: #0F172A;
-  --surface: #0B1220;
-  --surface-2: #111A2E;
-  --border: #1F2A44;
-  --border-strong: #2C3A5C;
+  /* Surfaces */
+  --bg:           #F5EFE0;   /* warm ivory page background */
+  --surface:      #FAF6EC;   /* card / nav background — lighter cream */
+  --surface-2:    #EFE7D2;   /* input wells, raised tracks */
+  --surface-3:    #E8DDC2;   /* deeper cream, subtle headers */
+  --border:       #E5DCC4;   /* warm taupe — default borders */
+  --border-strong:#D4C4A1;   /* stronger borders, focus rings */
 
-  --primary: #F59E0B;        /* amber - Zama-aligned */
-  --primary-hover: #FBBF24;
-  --accent: #8B5CF6;          /* violet - CTA */
-  --accent-hover: #A78BFA;
-  --info: #38BDF8;
-  --success: #22C55E;
-  --warn: #F97316;
-  --danger: #EF4444;
+  /* Brand */
+  --primary:        #E8A317; /* saffron — main CTA */
+  --primary-hover:  #F0BC4A;
+  --primary-deep:   #B8860B; /* dark goldenrod — gradient stop, deep emphasis */
+  --accent:         #3A2818; /* dark walnut — secondary CTA, contrast typography */
+  --accent-hover:   #4F3722;
+  --accent-light:   #6B4D2E;
 
-  --text-1: #F8FAFC;
-  --text-2: #CBD5E1;
-  --text-3: #64748B;
-  --text-muted: #475569;
+  /* Semantic */
+  --info:    #C99000;        /* warm gold - encrypted-by-default cue */
+  --success: #6E8F2E;        /* sage olive */
+  --warn:    #C97B2C;        /* burnt sienna */
+  --danger:  #B33A2C;        /* warm vermilion */
 
+  /* Text */
+  --text-1: #1A1611;         /* near-black espresso */
+  --text-2: #4A3E30;         /* dark warm grey */
+  --text-3: #6B5D4A;         /* medium warm grey */
+  --text-muted: #9A8C77;     /* muted taupe */
+  --text-on-saffron: #1A1100;
+  --text-on-walnut:  #FAF6EC;
+
+  /* Radius scale (unchanged) */
   --radius-sm: 6px;
   --radius:    10px;
   --radius-lg: 14px;
   --radius-xl: 22px;
+
+  /* Shadow tokens — soft warm, never hard black on light bg */
+  --shadow-sm: 0 1px 2px rgba(58, 40, 24, 0.06), 0 1px 1px rgba(58, 40, 24, 0.04);
+  --shadow-md: 0 6px 18px -4px rgba(58, 40, 24, 0.10), 0 3px 8px -3px rgba(58, 40, 24, 0.06);
+  --shadow-lg: 0 24px 60px -12px rgba(58, 40, 24, 0.18), 0 8px 18px -6px rgba(58, 40, 24, 0.10);
 }
 
 @theme inline {
@@ -36,12 +52,15 @@
   --color-foreground: var(--text-1);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-deep: var(--primary-deep);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-light: var(--accent-light);
   --color-info: var(--info);
   --color-success: var(--success);
   --color-warn: var(--warn);
@@ -62,6 +81,8 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+::selection { background: rgba(232, 163, 23, 0.28); color: var(--text-1); }
+
 /* Honor users that prefer reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -75,43 +96,48 @@ html, body {
 /* Hero radial glow used by the landing page + dashboard headers. */
 .shadowpay-hero-glow {
   background-image:
-    radial-gradient(900px 480px at 12% -10%, rgba(245, 158, 11, 0.18), transparent 60%),
-    radial-gradient(700px 480px at 90% 0%,  rgba(139, 92, 246, 0.18), transparent 65%),
-    radial-gradient(900px 700px at 50% 110%, rgba(56, 189, 248, 0.10), transparent 70%);
+    radial-gradient(900px 480px at 12% -10%, rgba(232, 163, 23, 0.30), transparent 60%),
+    radial-gradient(700px 480px at 90%   0%, rgba(58,  40, 24, 0.10), transparent 65%),
+    radial-gradient(900px 700px at 50% 110%, rgba(184, 134, 11, 0.10), transparent 70%);
 }
 
-/* Subtle grid backdrop for landing hero. */
+/* Subtle warm grid backdrop. */
 .shadowpay-grid {
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+    linear-gradient(rgba(58, 40, 24, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(58, 40, 24, 0.06) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: radial-gradient(closest-side, #000, transparent 80%);
+  -webkit-mask-image: radial-gradient(closest-side, #000, transparent 80%);
 }
 
-/* Glass card primitive. */
+/* "Glass" on light backgrounds is a soft warm-tinted card with depth, not
+ * a translucent dark layer. Keep the same class names so component code
+ * doesn't have to change. */
 .glass {
-  background: linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.02) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(250, 246, 236, 0.58) 100%);
+  border: 1px solid rgba(213, 196, 161, 0.55);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  box-shadow: var(--shadow-md);
 }
 
 .glass-strong {
-  background: linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(250, 246, 236, 0.70) 100%);
+  border: 1px solid rgba(213, 196, 161, 0.7);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: var(--shadow-lg);
 }
 
-/* Encrypted-data ciphertext display. */
+/* Encrypted-data ciphertext display — saffron-on-cream chip with dashed border. */
 .ciphertext {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: -0.01em;
-  color: var(--text-3);
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.08), rgba(139, 92, 246, 0.08));
-  border: 1px dashed rgba(56, 189, 248, 0.3);
+  color: var(--primary-deep);
+  background: rgba(232, 163, 23, 0.10);
+  border: 1px dashed rgba(184, 134, 11, 0.55);
   border-radius: var(--radius-sm);
   padding: 2px 8px;
   white-space: nowrap;
@@ -120,55 +146,73 @@ html, body {
   max-width: 100%;
 }
 
-/* Custom scrollbar that doesn't fight the dark theme. */
+/* Custom scrollbar — warm taupe on cream. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.18); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.32); }
+::-webkit-scrollbar-thumb { background: rgba(107, 93, 74, 0.28); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(107, 93, 74, 0.48); }
 
-/* Buttons: gradient primary, solid accent, ghost. */
+/* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font-weight: 600; font-size: 14px; line-height: 1;
   padding: 10px 16px; border-radius: var(--radius);
   cursor: pointer; user-select: none;
-  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease;
   white-space: nowrap;
 }
-.btn-primary {
-  background: linear-gradient(135deg, var(--primary) 0%, #FBBF24 100%);
-  color: #1A1100;
-  box-shadow: 0 8px 24px -8px rgba(245, 158, 11, 0.5);
-}
-.btn-primary:hover { box-shadow: 0 10px 28px -6px rgba(245, 158, 11, 0.7); filter: brightness(1.05); }
-.btn-accent {
-  background: linear-gradient(135deg, var(--accent) 0%, #A78BFA 100%);
-  color: #FFFFFF;
-  box-shadow: 0 8px 24px -8px rgba(139, 92, 246, 0.5);
-}
-.btn-accent:hover { box-shadow: 0 10px 28px -6px rgba(139, 92, 246, 0.7); filter: brightness(1.06); }
-.btn-ghost {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-1);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.btn-ghost:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
-.btn[disabled] { opacity: 0.5; cursor: not-allowed; filter: saturate(0.6); }
 
-/* Pill/Badge */
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+  color: var(--text-on-saffron);
+  box-shadow: 0 10px 28px -10px rgba(232, 163, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(184, 134, 11, 0.45);
+}
+.btn-primary:hover {
+  box-shadow: 0 14px 36px -8px rgba(232, 163, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.btn-accent {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: var(--text-on-walnut);
+  box-shadow: 0 10px 24px -10px rgba(58, 40, 24, 0.45);
+  border: 1px solid rgba(58, 40, 24, 0.35);
+}
+.btn-accent:hover {
+  box-shadow: 0 14px 32px -8px rgba(58, 40, 24, 0.6);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: rgba(58, 40, 24, 0.04);
+  color: var(--text-1);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover {
+  background: rgba(58, 40, 24, 0.07);
+  border-color: var(--border-strong);
+}
+
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; filter: saturate(0.6); transform: none; }
+
+/* Pill / Badge */
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 12px; font-weight: 500; line-height: 1;
   padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--border);
-  background: rgba(255,255,255,0.02);
+  background: rgba(250, 246, 236, 0.5);
   color: var(--text-2);
 }
-.pill-info    { color: #7DD3FC; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.06); }
-.pill-warn    { color: #FDBA74; border-color: rgba(249, 115, 22, 0.35); background: rgba(249, 115, 22, 0.08); }
-.pill-success { color: #86EFAC; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.08); }
-.pill-violet  { color: #C4B5FD; border-color: rgba(139, 92, 246, 0.35); background: rgba(139, 92, 246, 0.08); }
-.pill-amber   { color: #FCD34D; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08); }
+.pill-info    { color: #8A6708; border-color: rgba(184, 134, 11, 0.45); background: rgba(232, 163, 23, 0.10); }
+.pill-warn    { color: #8A4F1F; border-color: rgba(201, 123, 44, 0.45); background: rgba(201, 123, 44, 0.10); }
+.pill-success { color: #4E6921; border-color: rgba(110, 143, 46, 0.45); background: rgba(110, 143, 46, 0.10); }
+.pill-violet  { color: #4F3722; border-color: rgba(58,  40, 24, 0.45);  background: rgba(58,  40, 24, 0.06);  }
+.pill-amber   { color: #8A6708; border-color: rgba(184, 134, 11, 0.50); background: rgba(232, 163, 23, 0.14); }
+.pill-danger  { color: #802319; border-color: rgba(179, 58, 44, 0.45); background: rgba(179, 58, 44, 0.10); }
 
 /* Card primitive */
 .card {
@@ -176,12 +220,13 @@ html, body {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 /* Inputs */
 .input, .select, .textarea {
   width: 100%;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-1);
@@ -191,10 +236,11 @@ html, body {
   outline: none;
 }
 .input:focus, .select:focus, .textarea:focus {
-  border-color: rgba(139, 92, 246, 0.6);
-  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(232, 163, 23, 0.18);
+  background: #fff;
 }
-.input::placeholder { color: var(--text-3); }
+.input::placeholder { color: var(--text-muted); }
 .label { font-size: 12px; font-weight: 500; color: var(--text-2); display: block; margin-bottom: 6px; }
 .label-hint { font-size: 11px; color: var(--text-3); display: block; margin-top: 6px; }
 
@@ -202,22 +248,46 @@ html, body {
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .table thead th {
   text-align: left; font-weight: 500; color: var(--text-3);
-  padding: 10px 14px; background: rgba(255,255,255,0.02);
+  padding: 10px 14px; background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase;
 }
 .table tbody td { padding: 14px; border-bottom: 1px solid var(--border); color: var(--text-2); }
 .table tbody tr:last-child td { border-bottom: none; }
-.table tbody tr:hover { background: rgba(255,255,255,0.02); }
+.table tbody tr:hover { background: rgba(58, 40, 24, 0.03); }
 
 /* Marker for encrypted/private rows. */
 .encrypted-cell {
   display: inline-flex; align-items: center; gap: 6px;
-  color: var(--info); font-family: var(--font-mono); font-size: 13px;
+  color: var(--primary-deep); font-family: var(--font-mono); font-size: 13px;
 }
 
-/* RainbowKit dark theme tweak - sit nicely on our glass nav. */
+/* RainbowKit theme override — light glass on warm cream. */
 [data-rk] {
-  --rk-colors-modalBackground: rgba(11, 18, 32, 0.95);
-  --rk-colors-modalBorder: rgba(255,255,255,0.08);
+  --rk-colors-modalBackground: rgba(250, 246, 236, 0.96);
+  --rk-colors-modalBorder: rgba(213, 196, 161, 0.55);
+  --rk-colors-modalText: var(--text-1);
+  --rk-colors-modalTextSecondary: var(--text-2);
+  --rk-colors-accentColor: var(--primary);
+  --rk-colors-accentColorForeground: var(--text-on-saffron);
+  --rk-colors-actionButtonBorder: rgba(213, 196, 161, 0.55);
+  --rk-colors-actionButtonSecondaryBackground: rgba(58, 40, 24, 0.05);
+  --rk-colors-closeButton: var(--text-2);
+  --rk-colors-closeButtonBackground: rgba(58, 40, 24, 0.06);
+  --rk-colors-connectButtonBackground: var(--surface);
+  --rk-colors-connectButtonInnerBackground: var(--surface-2);
+  --rk-colors-connectButtonText: var(--text-1);
+  --rk-colors-menuItemBackground: rgba(58, 40, 24, 0.04);
+  --rk-colors-profileForeground: var(--surface);
+  --rk-colors-selectedOptionBorder: var(--primary);
+  --rk-colors-standby: var(--success);
+}
+
+/* Brand gradient utility (use sparingly — headlines + key accents). */
+.text-brand-gradient {
+  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-hover) 50%, var(--primary-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }

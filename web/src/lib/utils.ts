@@ -68,3 +68,105 @@ export function rateToAnnual(rate: bigint, decimals = 6) {
   const microPerYear = rate * secondsPerYear;
   return Number(microPerYear) / 10 ** decimals;
 }
+
+/* ──────────────────────────────────────────────────────────────────
+   Web2-grade friendly formatters (relative time, durations, errors)
+   ────────────────────────────────────────────────────────────────── */
+
+/** "in 2 days" / "5 minutes ago" / "just now" — intentionally chatty. */
+export function relativeTime(ts: number | bigint, nowMs: number = Date.now()) {
+  const n = typeof ts === "bigint" ? Number(ts) : ts;
+  if (!n) return "—";
+  const targetMs = n * 1000;
+  const diffSec = Math.round((targetMs - nowMs) / 1000);
+  const abs = Math.abs(diffSec);
+  const future = diffSec >= 0;
+
+  let value: number;
+  let unit: string;
+  if (abs < 45) return future ? "in a few seconds" : "just now";
+  if (abs < 90) { value = 1; unit = "minute"; }
+  else if (abs < 3600) { value = Math.round(abs / 60); unit = "minute"; }
+  else if (abs < 86400) { value = Math.round(abs / 3600); unit = "hour"; }
+  else if (abs < 86400 * 30) { value = Math.round(abs / 86400); unit = "day"; }
+  else if (abs < 86400 * 365) { value = Math.round(abs / (86400 * 30)); unit = "month"; }
+  else { value = Math.round(abs / (86400 * 365)); unit = "year"; }
+
+  const plural = value === 1 ? unit : `${unit}s`;
+  return future ? `in ${value} ${plural}` : `${value} ${plural} ago`;
+}
+
+/** Pretty-print a duration in seconds: "30 days" / "2 weeks" / "open-ended". */
+export function humanDuration(seconds: number | bigint) {
+  const s = typeof seconds === "bigint" ? Number(seconds) : seconds;
+  if (s <= 0) return "open-ended";
+  if (s < 60) return `${s} sec${s === 1 ? "" : "s"}`;
+  if (s < 3600) {
+    const m = Math.round(s / 60);
+    return `${m} min${m === 1 ? "" : "s"}`;
+  }
+  if (s < 86400) {
+    const h = Math.round(s / 3600);
+    return `${h} hour${h === 1 ? "" : "s"}`;
+  }
+  const days = s / 86400;
+  if (Math.abs(days - 365) < 1) return "1 year";
+  if (Math.abs(days - 30) < 0.5) return "30 days";
+  if (days >= 365 && days % 365 === 0) {
+    const y = Math.round(days / 365);
+    return `${y} year${y === 1 ? "" : "s"}`;
+  }
+  if (days % 30 === 0 && days >= 30) {
+    const mo = Math.round(days / 30);
+    return `${mo} month${mo === 1 ? "" : "s"}`;
+  }
+  if (days < 7) return `${Math.round(days)} day${days === 1 ? "" : "s"}`;
+  if (days < 30 && days % 7 === 0) {
+    const w = Math.round(days / 7);
+    return `${w} week${w === 1 ? "" : "s"}`;
+  }
+  return `${Math.round(days)} days`;
+}
+
+/** Map raw wallet/chain errors to a clean, actionable user-facing message. */
+export function friendlyError(e: unknown): string {
+  // Best-effort extraction from viem / wagmi / generic errors.
+  const raw = (e as any)?.shortMessage || (e as any)?.message || String(e || "");
+  const msg = String(raw);
+  // User cancelled in wallet
+  if (/User rejected|user denied|denied transaction|canceled|user closed/i.test(msg))
+    return "You declined the request in your wallet — nothing was sent.";
+  if (/insufficient funds/i.test(msg))
+    return "Not enough Sepolia ETH for gas. Top up at sepoliafaucet.com and try again.";
+  if (/insufficient allowance/i.test(msg))
+    return "USDT spending allowance is too low. Approve the vault first.";
+  if (/replacement transaction|already known/i.test(msg))
+    return "A pending transaction is still in flight. Give it a few seconds and retry.";
+  if (/network|chain|wrong chain/i.test(msg))
+    return "Wrong network — please switch your wallet to Sepolia testnet.";
+  if (/nonce/i.test(msg))
+    return "Wallet got out of sync. Reset your account in MetaMask → Advanced and retry.";
+  if (/timeout|RPC|503|502|504/i.test(msg))
+    return "Sepolia RPC was slow. The transaction may have gone through — refresh in a moment.";
+  if (/0x[0-9a-fA-F]{4,}/.test(msg) && msg.length > 120)
+    return "On-chain revert. Open the developer console for the raw trace.";
+  return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
+}
+
+/** Validate an EVM 0x address. Lower-cases. */
+export function isAddress(input: string): boolean {
+  return /^0x[0-9a-fA-F]{40}$/.test(input.trim());
+}
+
+/** Best-effort copy. Returns true on success. */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through
+  }
+  return false;
+}

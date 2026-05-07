@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/brand-mark";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-white/[0.05] bg-[var(--surface)]/40 backdrop-blur-md">
+    <footer className="mt-auto border-t border-[var(--border)] bg-[var(--surface)]/70 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-[var(--text-1)] font-semibold">

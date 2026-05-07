@@ -49,7 +49,7 @@ export function CardHeader({ title, subtitle, right, icon }: { title: React.Reac
   return (
     <div className="flex items-start justify-between gap-4 px-5 pt-5">
       <div className="flex gap-3">
-        {icon && <div className="size-9 rounded-[10px] bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[var(--text-2)]">{icon}</div>}
+        {icon && <div className="size-9 rounded-[10px] bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text-2)]">{icon}</div>}
         <div>
           <div className="text-[15px] font-semibold leading-tight tracking-tight text-[var(--text-1)]">{title}</div>
           {subtitle && <div className="text-[13px] text-[var(--text-3)] mt-1">{subtitle}</div>}
@@ -66,7 +66,7 @@ export function CardBody({ className, children }: React.PropsWithChildren<{ clas
 
 export function CardFooter({ className, children }: React.PropsWithChildren<{ className?: string }>) {
   return (
-    <div className={cn("px-5 py-3 border-t border-white/[0.06] bg-white/[0.02] flex items-center justify-end gap-2", className)}>
+    <div className={cn("px-5 py-3 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2", className)}>
       {children}
     </div>
   );
@@ -121,13 +121,13 @@ export function EncryptedValue({ children, className }: { children: React.ReactN
 }
 
 export function Divider({ className }: { className?: string }) {
-  return <div className={cn("h-px bg-white/[0.06] my-4", className)} />;
+  return <div className={cn("h-px bg-[var(--surface-3)] my-4", className)} />;
 }
 
 export function EmptyState({ title, hint, icon, action }: { title: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 gap-3 border border-dashed border-white/[0.08] rounded-[14px] bg-white/[0.015]">
-      {icon && <div className="size-12 rounded-full bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[var(--text-3)]">{icon}</div>}
+    <div className="flex flex-col items-center justify-center text-center py-12 gap-3 border border-dashed border-[var(--border-strong)] rounded-[14px] bg-[var(--surface)]">
+      {icon && <div className="size-12 rounded-full bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text-3)]">{icon}</div>}
       <div className="text-[var(--text-2)] font-medium">{title}</div>
       {hint && <div className="text-[13px] text-[var(--text-3)] max-w-md">{hint}</div>}
       {action && <div className="mt-2">{action}</div>}
@@ -136,5 +136,5 @@ export function EmptyState({ title, hint, icon, action }: { title: React.ReactNo
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-white/[0.05]", className)} />;
+  return <div className={cn("animate-pulse rounded-md bg-[var(--surface-2)]", className)} />;
 }

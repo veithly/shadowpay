@@ -28,6 +28,68 @@ const VAULT = ADDRESSES.sepolia.PayrollVault;
 // Approximate Sepolia block at deploy time. Lower than the actual deploy block
 // is safe — just slightly slower to query.
 const FROM_BLOCK = 7_500_000n;
+// publicnode and most free Sepolia RPCs cap eth_getLogs ranges at 50_000.
+// We chunk client-side and fall back to halving the range on errors.
+const LOG_CHUNK = 20_000n;
+const MAX_RETRIES = 3;
+
+async function safeGetLogs(
+  client: any,
+  params: any,
+  attempt = 0,
+): Promise<any[]> {
+  try {
+    return await client.getLogs(params);
+  } catch (e) {
+    const span = (params.toBlock as bigint) - (params.fromBlock as bigint);
+    if (span <= 1_000n || attempt >= MAX_RETRIES) {
+      // Surface the error to caller; we'll absorb it at the hook level.
+      throw e;
+    }
+    const mid = params.fromBlock + span / 2n;
+    const a = await safeGetLogs(client, { ...params, toBlock: mid }, attempt + 1);
+    const b = await safeGetLogs(
+      client,
+      { ...params, fromBlock: mid + 1n },
+      attempt + 1,
+    );
+    return [...a, ...b];
+  }
+}
+
+async function getLogsChunked(
+  client: any,
+  params: { address: Address; event: any; args?: any },
+): Promise<any[]> {
+  let latest: bigint;
+  try {
+    latest = await client.getBlockNumber();
+  } catch {
+    return [];
+  }
+  const out: any[] = [];
+  let from = FROM_BLOCK;
+  while (from <= latest) {
+    const to = from + LOG_CHUNK - 1n > latest ? latest : from + LOG_CHUNK - 1n;
+    try {
+      const chunk = await safeGetLogs(client, {
+        address: params.address,
+        event: params.event,
+        args: params.args,
+        fromBlock: from,
+        toBlock: to,
+      });
+      out.push(...chunk);
+    } catch (e) {
+      // Skip this chunk — better to render partial data than to crash the page.
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[hooks] getLogs chunk failed", from, "→", to, e);
+      }
+    }
+    from = to + 1n;
+  }
+  return out;
+}
 
 export type CompanyView = {
   id: bigint;
@@ -70,38 +132,44 @@ export function useAllCompanies() {
     (async () => {
       setLoading(true);
       try {
-        const logs = await client.getLogs({
+        const logs = await getLogsChunked(client, {
           address: VAULT,
           event: COMPANY_CREATED_EVENT,
-          fromBlock: FROM_BLOCK,
         });
         const ids = logs.map((l) => l.args.companyId!).filter((x) => x !== undefined);
         const companies = await Promise.all(
           ids.map(async (id) => {
-            const c: any = await client.readContract({
-              address: VAULT,
-              abi: PAYROLL_VAULT_ABI,
-              functionName: "getCompany",
-              args: [id],
-            });
-            return {
-              id,
-              name: c.name as string,
-              owner: c.owner as Address,
-              auditor: c.auditor as Address,
-              auditDelay: c.auditDelay as bigint,
-              periodLength: c.periodLength as bigint,
-              genesis: c.genesis as bigint,
-              paused: c.paused as boolean,
-              fundedTotalHandle: c.fundedTotal as `0x${string}`,
-              committedTotalHandle: c.committedTotal as `0x${string}`,
-              paidTotalHandle: c.paidTotal as `0x${string}`,
-              publicFunded: c.publicFunded as bigint,
-              publicPaid: c.publicPaid as bigint,
-            } as CompanyView;
+            try {
+              const c: any = await client.readContract({
+                address: VAULT,
+                abi: PAYROLL_VAULT_ABI,
+                functionName: "getCompany",
+                args: [id],
+              });
+              return {
+                id,
+                name: c.name as string,
+                owner: c.owner as Address,
+                auditor: c.auditor as Address,
+                auditDelay: c.auditDelay as bigint,
+                periodLength: c.periodLength as bigint,
+                genesis: c.genesis as bigint,
+                paused: c.paused as boolean,
+                fundedTotalHandle: c.fundedTotal as `0x${string}`,
+                committedTotalHandle: c.committedTotal as `0x${string}`,
+                paidTotalHandle: c.paidTotal as `0x${string}`,
+                publicFunded: c.publicFunded as bigint,
+                publicPaid: c.publicPaid as bigint,
+              } as CompanyView;
+            } catch {
+              return null;
+            }
           }),
         );
-        if (!cancelled) setData(companies);
+        const filtered = companies.filter((c): c is CompanyView => c !== null);
+        if (!cancelled) setData(filtered);
+      } catch (e) {
+        if (process.env.NODE_ENV !== "production") console.warn("[hooks] useAllCompanies", e);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -147,17 +215,25 @@ export function useStreamsForEmployee(employee?: Address) {
     (async () => {
       setLoading(true);
       try {
-        const logs = await client.getLogs({
+        const logs = await getLogsChunked(client, {
           address: VAULT,
           event: STREAM_CREATED_EVENT,
           args: { employee },
-          fromBlock: FROM_BLOCK,
         });
         const ids = logs.map((l) => l.args.streamId!).filter((x) => x !== undefined);
         const streams = await Promise.all(
-          ids.map(async (id) => fetchStream(client, id)),
+          ids.map(async (id) => {
+            try {
+              return await fetchStream(client, id);
+            } catch {
+              return null;
+            }
+          }),
         );
-        if (!cancelled) setData(streams);
+        const filtered = streams.filter((s): s is StreamView => s !== null);
+        if (!cancelled) setData(filtered);
+      } catch (e) {
+        if (process.env.NODE_ENV !== "production") console.warn("[hooks] useStreamsForEmployee", e);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -185,17 +261,25 @@ export function useStreamsForCompany(companyId?: bigint) {
     (async () => {
       setLoading(true);
       try {
-        const logs = await client.getLogs({
+        const logs = await getLogsChunked(client, {
           address: VAULT,
           event: STREAM_CREATED_EVENT,
           args: { companyId },
-          fromBlock: FROM_BLOCK,
         });
         const ids = logs.map((l) => l.args.streamId!).filter((x) => x !== undefined);
         const streams = await Promise.all(
-          ids.map(async (id) => fetchStream(client, id)),
+          ids.map(async (id) => {
+            try {
+              return await fetchStream(client, id);
+            } catch {
+              return null;
+            }
+          }),
         );
-        if (!cancelled) setData(streams);
+        const filtered = streams.filter((s): s is StreamView => s !== null);
+        if (!cancelled) setData(filtered);
+      } catch (e) {
+        if (process.env.NODE_ENV !== "production") console.warn("[hooks] useStreamsForCompany", e);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -241,20 +325,23 @@ export function usePeriodUnlocks(companyId?: bigint) {
     }
     let cancelled = false;
     (async () => {
-      const logs = await client.getLogs({
-        address: VAULT,
-        event: PERIOD_UNLOCKED_EVENT,
-        args: { companyId },
-        fromBlock: FROM_BLOCK,
-      });
-      if (cancelled) return;
-      setData(
-        logs.map((l) => ({
-          periodId: l.args.periodId as bigint,
-          auditor: l.args.auditor as Address,
-          blockNumber: l.blockNumber!,
-        })),
-      );
+      try {
+        const logs = await getLogsChunked(client, {
+          address: VAULT,
+          event: PERIOD_UNLOCKED_EVENT,
+          args: { companyId },
+        });
+        if (cancelled) return;
+        setData(
+          logs.map((l) => ({
+            periodId: l.args.periodId as bigint,
+            auditor: l.args.auditor as Address,
+            blockNumber: l.blockNumber!,
+          })),
+        );
+      } catch (e) {
+        if (process.env.NODE_ENV !== "production") console.warn("[hooks] usePeriodUnlocks", e);
+      }
     })();
     return () => {
       cancelled = true;

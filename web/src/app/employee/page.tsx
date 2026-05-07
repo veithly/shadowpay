@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
-import { type Address, decodeEventLog } from "viem";
+import { type Address } from "viem";
 import { toast } from "sonner";
 import {
   Wallet,
@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
 import {
   Button,
@@ -26,10 +27,12 @@ import {
 } from "@/components/ui";
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { EncryptedBalance } from "@/components/encrypted-balance";
+import { CopyableAddress } from "@/components/copyable";
+import { NetworkBanner } from "@/components/network-banner";
 import { ADDRESSES, PAYROLL_VAULT_ABI, USDT_DECIMALS } from "@/lib/contracts";
 import { useStreamsForEmployee, type StreamView } from "@/lib/hooks";
 import { publicDecryptHandles } from "@/lib/zama";
-import { fmtTime, formatUSDT, shortAddr } from "@/lib/utils";
+import { formatUSDT, friendlyError, relativeTime, shortAddr } from "@/lib/utils";
 
 const VAULT = ADDRESSES.sepolia.PayrollVault as Address;
 
@@ -43,16 +46,22 @@ export default function EmployeePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
       <Header />
-      {!isConnected && <ConnectPrompt message="Connect the wallet that receives your salary." />}
+      <NetworkBanner />
+      {!isConnected && <ConnectPrompt message="Connect the wallet that should receive your salary." />}
       {isConnected && (
         <div className="space-y-6 mt-8">
           <Card>
             <CardHeader
-              title="Active streams"
-              subtitle={`${active.length} encrypted stream${active.length === 1 ? "" : "s"} routed to ${shortAddr(address)}`}
+              title="Your salary streams"
+              subtitle={
+                <span className="inline-flex items-center gap-1.5 text-[12px]">
+                  Routed to
+                  <CopyableAddress address={address} chars={4} />
+                </span>
+              }
               icon={<Wallet className="size-4" />}
               right={
-                <button onClick={streams.refresh} className="text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer">
+                <button onClick={streams.refresh} className="text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer" title="Refresh from chain">
                   <RefreshCw className="size-4" />
                 </button>
               }
@@ -63,8 +72,8 @@ export default function EmployeePage() {
               ) : active.length === 0 ? (
                 <EmptyState
                   icon={<Lock className="size-5" />}
-                  title="No active streams for this wallet"
-                  hint="Ask your employer to create an encrypted stream targeting your address. New streams appear here within seconds."
+                  title="Nothing to claim yet"
+                  hint="Once your employer adds you as a recipient, your encrypted stream shows up here automatically — usually within seconds of their transaction."
                 />
               ) : (
                 <div className="grid lg:grid-cols-2 gap-4">
@@ -76,7 +85,11 @@ export default function EmployeePage() {
 
           {archived.length > 0 && (
             <Card>
-              <CardHeader title="Cancelled streams" subtitle="History never leaves the chain — but stays encrypted." icon={<Clock className="size-4" />} />
+              <CardHeader
+                title="Past streams"
+                subtitle="Cancelled streams stay encrypted on-chain forever."
+                icon={<Clock className="size-4" />}
+              />
               <CardBody>
                 <div className="grid lg:grid-cols-2 gap-4">
                   {archived.map((s) => <StreamCard key={s.id.toString()} stream={s} onClaimed={() => streams.refresh()} compact />)}
@@ -96,8 +109,8 @@ function Header() {
       <Pill tone="info" className="mb-3"><Wallet className="size-3" /> Employee portal</Pill>
       <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Your salary, your eyes only.</h1>
       <p className="mt-2 text-[var(--text-2)] max-w-2xl">
-        Decrypt your accrued balance locally with one signature. Claim anytime — the public chain only sees the
-        per-claim USDT amount at the moment of settlement.
+        Claim what you've earned in one click. We handle the cryptography, you handle the spending. Even the
+        public Sepolia chain only sees the moment you choose to settle — never the underlying salary.
       </p>
     </div>
   );
@@ -105,27 +118,62 @@ function Header() {
 
 /* ──────────────── Stream card ──────────────── */
 function StreamCard({ stream, onClaimed, compact }: { stream: StreamView; onClaimed: () => void; compact?: boolean }) {
+  const pending = !stream.cancelled && Number(stream.startTime) * 1000 > Date.now();
   return (
     <div className="card overflow-hidden">
-      <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="size-9 rounded-[10px] bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-[var(--primary)]">
+      <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="size-10 rounded-[12px] bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--primary)]">
             <ShieldCheck className="size-4" />
           </div>
-          <div>
-            <div className="font-semibold tracking-tight text-[15px]">Stream #{stream.id.toString()}</div>
-            <div className="text-[12px] text-[var(--text-3)] font-mono">company id {stream.companyId.toString()}</div>
+          <div className="min-w-0">
+            <div className="font-semibold tracking-tight text-[15px]">Salary stream</div>
+            <div className="text-[12px] text-[var(--text-3)]">
+              from your employer · started {relativeTime(stream.startTime)}
+            </div>
           </div>
         </div>
-        {stream.cancelled ? <Pill tone="warn">Cancelled</Pill> : <Pill tone="success">Streaming</Pill>}
+        {stream.cancelled
+          ? <Pill tone="warn">Cancelled</Pill>
+          : pending
+            ? <Pill tone="amber">Starts soon</Pill>
+            : <Pill tone="success">Streaming</Pill>}
       </div>
       <div className="px-5 pb-4 grid grid-cols-2 gap-3">
-        <Stat label="Encrypted rate" value={<EncryptedBalance handle={stream.ratePerSecondHandle} format="rate-sec" />} hint="ACL: only you + employer" tone="info" />
-        <Stat label="Encrypted accrued" value={<EncryptedBalance handle={stream.accruedHandle} />} hint="Refreshed on every accrual / claim" tone="amber" />
-        <Stat label="Stream window" value={<span className="text-[14px] font-mono">{fmtTime(stream.startTime)}</span>} hint={stream.endTime === 0n ? "open-ended" : `ends ${fmtTime(stream.endTime)}`} />
-        <Stat label="Encrypted lifetime paid" value={<EncryptedBalance handle={stream.paidLifetimeHandle} />} hint="Sum of all your past claims" tone="violet" />
+        <Stat
+          label="Yearly salary"
+          value={<EncryptedBalance handle={stream.ratePerSecondHandle} format="rate-sec" />}
+          hint="Only you and your employer can decrypt"
+          tone="info"
+        />
+        <Stat
+          label="Available to claim"
+          value={<EncryptedBalance handle={stream.accruedHandle} />}
+          hint="Updates every time we accrue"
+          tone="amber"
+        />
+        <Stat
+          label="Stream window"
+          value={
+            <span className="text-[14px]">
+              {pending ? "Starts" : "Started"} {relativeTime(stream.startTime)}
+            </span>
+          }
+          hint={stream.endTime === 0n ? "Runs indefinitely" : `Ends ${relativeTime(stream.endTime)}`}
+        />
+        <Stat
+          label="Lifetime received"
+          value={<EncryptedBalance handle={stream.paidLifetimeHandle} />}
+          hint="Sum of all your past claims"
+          tone="violet"
+        />
       </div>
-      {!compact && !stream.cancelled && <ClaimFlow stream={stream} onDone={onClaimed} />}
+      {!compact && !stream.cancelled && !pending && <ClaimFlow stream={stream} onDone={onClaimed} />}
+      {pending && (
+        <div className="border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-[12px] text-[var(--text-3)] flex items-center gap-2">
+          <Clock className="size-3.5" /> The first second of accrual lands {relativeTime(stream.startTime)} — the Claim button activates then.
+        </div>
+      )}
     </div>
   );
 }
@@ -145,15 +193,13 @@ function ClaimFlow({ stream, onDone }: { stream: StreamView; onDone: () => void 
     setError(null);
     setStep("request");
     try {
-      // 1) requestClaim — accrues + makes accrued publicly decryptable.
       const tx1 = await writeContractAsync({
         address: VAULT,
         abi: PAYROLL_VAULT_ABI,
         functionName: "requestClaim",
         args: [stream.id],
       });
-      const rcpt1 = await client.waitForTransactionReceipt({ hash: tx1 });
-      // Pull the new accrued handle out of contract state for accuracy.
+      await client.waitForTransactionReceipt({ hash: tx1 });
       const freshAccrued: `0x${string}` = await client.readContract({
         address: VAULT,
         abi: PAYROLL_VAULT_ABI,
@@ -161,18 +207,18 @@ function ClaimFlow({ stream, onDone }: { stream: StreamView; onDone: () => void 
         args: [stream.id],
       }) as `0x${string}`;
 
-      // 2) public-decrypt via Zama relayer.
       setStep("decrypt");
       const dec = await publicDecryptHandles([freshAccrued]);
       const value = dec.clearValues[freshAccrued as string];
       const cleartext = typeof value === "bigint" ? value : BigInt(value as string);
       if (cleartext === 0n) {
-        toast.info("Nothing accrued yet — try again in a moment.");
+        toast.info("Nothing has accrued yet", {
+          description: "Give it a few more seconds and try again.",
+        });
         setStep("idle");
         return;
       }
 
-      // 3) finalize — settle USDT + bookkeeping under FHE.
       setStep("finalize");
       const tx2 = await writeContractAsync({
         address: VAULT,
@@ -184,25 +230,24 @@ function ClaimFlow({ stream, onDone }: { stream: StreamView; onDone: () => void 
       setClaimedAmount(cleartext);
       setStep("done");
       toast.success(`Claimed ${formatUSDT(cleartext, USDT_DECIMALS, 4)} USDT`, {
-        description: `Vault transferred funds. Encrypted bookkeeping updated.`,
+        description: "USDT is in your wallet. Future earnings keep streaming, encrypted.",
       });
       onDone();
-    } catch (e: any) {
-      const msg = e?.shortMessage || e?.message || "Claim failed.";
+    } catch (e) {
+      const msg = friendlyError(e);
       setError(msg);
-      toast.error("Claim failed", { description: msg });
+      toast.error("Claim didn't go through", { description: msg });
       setStep("idle");
     }
   }
 
   return (
-    <div className="border-t border-white/[0.06] bg-white/[0.02] px-5 py-4">
+    <div className="border-t border-[var(--border)] bg-[var(--surface)] px-5 py-4">
       {step === "idle" && (
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-[13px] text-[var(--text-2)] leading-relaxed">
-            <span className="font-semibold text-[var(--text-1)]">Claim</span> runs the 3-step Zama public-decrypt
-            flow: <span className="font-mono text-[12px]">requestClaim → publicDecrypt → finalizeClaim</span>.
-            Vault will transfer your accrued USDT.
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="text-[13px] text-[var(--text-2)] leading-relaxed max-w-md">
+            One tap claims everything you've earned so far. We'll show you the exact amount before sending it
+            to your wallet.
           </div>
           <Button onClick={startClaim} variant="accent" iconRight={<ChevronRight className="size-4" />}>
             <Coins className="size-4" /> Claim now
@@ -210,21 +255,28 @@ function ClaimFlow({ stream, onDone }: { stream: StreamView; onDone: () => void 
         </div>
       )}
       {(step === "request" || step === "decrypt" || step === "finalize") && (
-        <div className="flex items-center gap-3">
-          <ProgressDot active={step === "request"} done={step !== "request"} label="On-chain accrue" />
-          <Connector />
-          <ProgressDot active={step === "decrypt"} done={step === "finalize"} label="Public decrypt" />
-          <Connector />
-          <ProgressDot active={step === "finalize"} done={false} label="Settle USDT" />
+        <div className="space-y-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <ProgressDot active={step === "request"} done={step !== "request"} label="Snapshot what you've earned" />
+            <Connector />
+            <ProgressDot active={step === "decrypt"} done={step === "finalize"} label="Reveal it just to the vault" />
+            <Connector />
+            <ProgressDot active={step === "finalize"} done={false} label="Send the USDT to you" />
+          </div>
+          <div className="text-[12px] text-[var(--text-3)]">
+            Two wallet signatures total — confirm in your wallet when prompted. We never see the cleartext.
+          </div>
         </div>
       )}
       {step === "done" && claimedAmount !== null && (
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-[13px] text-[var(--success)]">
-            ✓ Claimed <span className="font-mono">{formatUSDT(claimedAmount, USDT_DECIMALS, 4)}</span> USDT.
-            Future accrual continues encrypted.
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="text-[13px] text-[var(--success)] flex items-center gap-2">
+            <CheckCircle2 className="size-4" />
+            <span>
+              Sent <span className="font-mono">{formatUSDT(claimedAmount, USDT_DECIMALS, 4)}</span> USDT to your wallet.
+            </span>
           </div>
-          <Button onClick={() => setStep("idle")} variant="ghost" size="sm">Claim again</Button>
+          <Button onClick={() => setStep("idle")} variant="ghost" size="sm">Claim again later</Button>
         </div>
       )}
       {error && (
@@ -240,12 +292,12 @@ function ProgressDot({ active, done, label }: { active: boolean; done: boolean; 
   return (
     <div className="flex items-center gap-2">
       <span className={`size-3 rounded-full transition-all ${
-        done ? "bg-[var(--success)]" : active ? "bg-[var(--primary)] animate-pulse" : "bg-white/[0.1]"
+        done ? "bg-[var(--success)]" : active ? "bg-[var(--primary)] animate-pulse" : "bg-[var(--surface-3)] border border-[var(--border-strong)]"
       }`} />
       <span className={`text-[12px] ${active ? "text-[var(--text-1)]" : "text-[var(--text-3)]"}`}>{label}</span>
     </div>
   );
 }
 function Connector() {
-  return <span className="h-px flex-1 bg-white/[0.08]" />;
+  return <span className="h-px flex-1 bg-[var(--border-strong)] min-w-4" />;
 }
