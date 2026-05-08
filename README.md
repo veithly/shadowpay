@@ -43,6 +43,7 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 | Surface                  | URL                       |
 | ------------------------ | ------------------------- |
+| **No-wallet walkthrough**| `cd web && npm run dev` → [`/demo`](http://localhost:3000/demo) — feel the full lifecycle in <60s with mock data |
 | Sepolia `PayrollVault`   | [`0xbd16E1209Dd9c64EC087192ecE6595092c59BA13`](https://sepolia.etherscan.io/address/0xbd16E1209Dd9c64EC087192ecE6595092c59BA13) |
 | Sepolia mock USDT        | [`0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0`](https://sepolia.etherscan.io/address/0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0) |
 | Local dev frontend       | `cd web && npm run dev` → http://localhost:3000 |
@@ -102,7 +103,26 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
       <p align="center"><sub><b>Auditor View</b> — &ldquo;Compliance without surveillance.&rdquo; Time-locked decrypts of per-period aggregates only.</sub></p>
     </td>
   </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="assets/screenshots/08-demo-employer.png" alt="No-wallet /demo route — Employer step-by-step (create company → top up vault → add employees) with a 'What just happened' explainer panel." />
+      <p align="center"><sub><b>/demo · Employer</b> — three guided steps with mocked data and a live &ldquo;Demo state&rdquo; counter.</sub></p>
+    </td>
+    <td width="33%" valign="top">
+      <img src="assets/screenshots/09-demo-employee.png" alt="No-wallet /demo route — Employee streams view with two encrypted salary streams, Reveal buttons, and one-tap Claim now." />
+      <p align="center"><sub><b>/demo · Employee</b> — two streams, encrypted-by-default, Reveal/Claim simulated locally.</sub></p>
+    </td>
+    <td width="34%" valign="top">
+      <img src="assets/screenshots/10-demo-auditor.png" alt="No-wallet /demo route — Auditor view with one period 'Ready to unlock' and one 'In progress', enforcing the audit-delay rule." />
+      <p align="center"><sub><b>/demo · Auditor</b> — granular period-by-period unlocks, audit-delay enforced visually.</sub></p>
+    </td>
+  </tr>
 </table>
+
+> **No wallet, no testnet, no gas.** [`/demo`](http://localhost:3000/demo) reuses the real production UI but
+> swaps the chain layer for in-memory mocks so a reviewer can walk all three roles in under a minute. Every
+> button labelled &ldquo;Reveal&rdquo;, &ldquo;Claim now&rdquo;, &ldquo;Unlock&rdquo; in the demo maps 1:1 to a real transaction in
+> the live consoles linked at the top of the page.
 
 ---
 
