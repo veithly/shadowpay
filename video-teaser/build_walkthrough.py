@@ -181,8 +181,11 @@ def burn_subtitles_and_mux(src_video: Path, src_audio: Path, srt: Path, dst: Pat
     shutil.copy(local_out, dst)
 
 
-def make_gif(src_video: Path, dst: Path, start: float = 49.0,
+def make_gif(src_video: Path, dst: Path, start: float = 76.0,
              max_seconds: float = 16.0, fps: int = 8, width: int = 720) -> None:
+    """Default start slice = scene 6 (employer Fund 10000 USDT button click +
+    real Sepolia confirmation toast). That's the most visually compelling
+    16-second window — viewers see the actual on-chain transaction land."""
     palette = TMP_DIR / "palette.png"
     run([
         FFMPEG, "-y", "-loglevel", "error",
