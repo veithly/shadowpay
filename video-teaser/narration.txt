@@ -1,0 +1,8 @@
+scene	start	end	mp3	caption
+1	0.00	4.50	_audio/scene-1.mp3	ShadowPay. Encrypted payroll on Zama FHEVM.
+2	4.00	9.00	_audio/scene-2.mp3	Salaries should be private. Block explorers shouldn't see them.
+3	8.50	13.50	_audio/scene-3.mp3	Three roles. One click each. No MetaMask.
+4	13.00	18.00	_audio/scene-4.mp3	Create encrypted streams. Reveal payroll with one signature.
+5	17.50	22.50	_audio/scene-5.mp3	Claim accrued salary in one tap. Settled in real USDT.
+6	22.00	27.00	_audio/scene-6.mp3	Unlock one period at a time. Earlier ones stay sealed.
+7	26.50	32.00	_audio/scene-7.mp3	One truth, three views. The same number across all three roles.

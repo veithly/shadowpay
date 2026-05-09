@@ -64,17 +64,38 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
-## 24-second live-Sepolia teaser
+## 30-second narrated walkthrough (live Sepolia)
 
 <p align="center">
-  <a href="assets/shadowpay-teaser.mp4">
-    <img src="assets/shadowpay-teaser.gif" alt="ShadowPay live Sepolia teaser — title card → demo wallet bar → Employer console → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
+  <a href="assets/shadowpay-teaser-narrated.mp4">
+    <img src="assets/shadowpay-teaser-narrated.gif" alt="ShadowPay narrated walkthrough — 7 scenes with burned-in subtitles and TTS narration: title → hero pitch → demo wallet bar → Employer console → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub><b>The full <a href="assets/shadowpay-teaser.mp4">1920×1080 MP4 teaser</a></b> stitches the verified Sepolia walkthrough screenshots (<code>11-live-employer.png</code>, <code>12-live-employee.png</code>, <code>13-live-auditor.png</code>) into a 24-second crossfade with title and outro cards. Rebuild it any time with <code>bash video-teaser/build.sh</code> after dropping fresh shots into <code>assets/screenshots/</code>. For the full voiceover-ready script and recording setup, see <a href="docs/recording-script.md">docs/recording-script.md</a> and <a href="docs/recording-setup.md">docs/recording-setup.md</a>.</sub>
+  <sub>Full <a href="assets/shadowpay-teaser-narrated.mp4">1920×1080 narrated MP4</a> with English subtitles burned in and a TTS placeholder voice (Microsoft David, swap with your own at any time using the per-scene MP3s in <code>video-teaser/_audio/</code> — captions live in <code>video-teaser/narration.srt</code>). A <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> and a <a href="assets/shadowpay-teaser.gif">silent GIF</a> are also committed for embedding contexts that ignore audio. The full voiceover-ready human-recording script is in <a href="docs/recording-script.md">docs/recording-script.md</a>; OBS/QuickTime setup in <a href="docs/recording-setup.md">docs/recording-setup.md</a>.</sub>
 </p>
+
+<details>
+  <summary><sub><b>Rebuild from scratch</b> (≈45 s on a modern laptop)</sub></summary>
+
+```bash
+# 1. Generate per-scene narration audio + SRT (placeholder TTS via Windows SAPI;
+#    fallback chain is Edge-TTS neural → SAPI offline)
+SHADOWPAY_TTS=sapi python video-teaser/narrate.py
+
+# 2. Stitch screenshots + audio + subtitles → assets/shadowpay-teaser-narrated.mp4
+bash video-teaser/build_narrated.sh
+
+# 3. (optional) Rebuild the silent 21s cut → assets/shadowpay-teaser.mp4
+bash video-teaser/build.sh
+```
+
+Edit `CAPTIONS` in `video-teaser/narrate.py` to change voiceover lines; rerun
+the two scripts above. The whole pipeline is deterministic — same input,
+same output, so you can review diffs in PRs.
+
+</details>
 
 ---
 
