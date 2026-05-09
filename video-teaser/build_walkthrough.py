@@ -168,12 +168,19 @@ def burn_subtitles_and_mux(src_video: Path, src_audio: Path, srt: Path, dst: Pat
         shutil.copy(src_audio, local_audio)
     local_out = TMP_DIR / "out.mp4"
     # Pick a font with both EN + CJK coverage so the same pipeline works
-    # for both languages.
+    # for both languages. BorderStyle=1 = outline only (no opaque box behind
+    # the text — the user explicitly didn't want a background bar). FontSize
+    # is in libass "script units" which scale to the play_res height (288 by
+    # default), so 14 maps to roughly 52px on a 1080p canvas — a typical
+    # broadcast subtitle size. The outline is a fully-opaque ivory so the
+    # dark walnut text stays legible against any background, including the
+    # employer console's saffron CTAs.
     style = (
-        "FontName=Microsoft YaHei,FontSize=20,"
-        "PrimaryColour=&H00111622&,OutlineColour=&H00E0EFF5&,"
-        "BackColour=&H00E0EFF5&,BorderStyle=3,Outline=8,Shadow=0,"
-        "MarginV=44,Alignment=2"
+        "FontName=Microsoft YaHei,FontSize=14,"
+        "PrimaryColour=&H001A1611&,"            # walnut espresso text (matches --text-1)
+        "OutlineColour=&H00FAF6EC&,"            # bright ivory halo
+        "BorderStyle=1,Outline=4,Shadow=0,"     # fat halo so dark text always pops
+        "MarginV=24,Alignment=2"
     )
     vf = f"subtitles=narration.srt:fontsdir=.:force_style='{style}'"
     run([

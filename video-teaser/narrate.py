@@ -568,10 +568,14 @@ async def main() -> int:
             durations.append(dur)
             print(f"  scene {scene.idx:02d} ({scene.image:8s}) -> {mp3.name}  {dur:.2f}s")
 
-    # Lay out the timeline. Each scene starts when the previous ends, plus
-    # a 0.4s breathing room between speaker beats. The build script will use
-    # 0.5s xfade overlap for visuals — captions stay aligned to audio.
-    BREATH = 0.4
+    # Lay out the timeline. The live walkthrough recorder runs scene-to-scene
+    # with no audible pause (Playwright simply continues navigating), so the
+    # narration must run the same way. Any breath > 0 here would push every
+    # scene's narration progressively later vs the recorded visuals (16 gaps
+    # × 0.4s = 6.4s of cumulative desync by the closing scene). For
+    # screenshot-based cuts where the build script applies xfade overlap
+    # this could be > 0, but with live recording 0.0 is correct.
+    BREATH = 0.0
     starts: list[float] = []
     cursor = 0.0
     for d in durations:
