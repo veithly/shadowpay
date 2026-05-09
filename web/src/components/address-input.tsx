@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { Check, X, User, Clipboard } from "lucide-react";
-import { cn, isAddress } from "@/lib/utils";
+import { Check, X, User, Clipboard, Sparkles } from "lucide-react";
+import { cn, isAddress, shortAddr } from "@/lib/utils";
+import { DEMO_ROLE_ADDRESSES } from "@/lib/wagmi";
+import { DEMO_ROLE_LABELS, type DemoRole } from "@/lib/demo-wallet";
 
 /**
  * Web2-grade EVM address input.
@@ -24,6 +26,7 @@ export function AddressInput({
   excludeSelf = false,
   disabled,
   autoFocus,
+  demoRoles,
 }: {
   id?: string;
   value: string;
@@ -36,6 +39,8 @@ export function AddressInput({
   excludeSelf?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** Show one-click "Use demo {role}" chips when env wallets are configured. */
+  demoRoles?: DemoRole[];
 }) {
   const { address: my } = useAccount();
   const [pasteSupported, setPasteSupported] = useState(false);
@@ -91,6 +96,24 @@ export function AddressInput({
             <User className="size-3" /> {selfLabel}
           </button>
         )}
+        {(demoRoles ?? []).map((r) => {
+          const a = DEMO_ROLE_ADDRESSES[r];
+          if (!a) return null;
+          if (my && a.toLowerCase() === my.toLowerCase()) return null;
+          if (trimmed.toLowerCase() === a.toLowerCase()) return null;
+          return (
+            <button
+              key={r}
+              type="button"
+              onClick={() => onChange(a)}
+              className="inline-flex items-center gap-1 hover:text-[var(--accent-deep)] transition-colors cursor-pointer"
+              title={`Auto-fill the demo ${DEMO_ROLE_LABELS[r].toLowerCase()} address`}
+            >
+              <Sparkles className="size-3" /> Use demo {DEMO_ROLE_LABELS[r].toLowerCase()}
+              <span className="font-mono text-[var(--text-3)]">{shortAddr(a, 3)}</span>
+            </button>
+          );
+        })}
         {pasteSupported && !trimmed && (
           <button
             type="button"

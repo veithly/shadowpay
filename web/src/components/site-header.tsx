@@ -8,7 +8,6 @@ import { BrandMark } from "@/components/brand-mark";
 
 const NAV = [
   { href: "/", label: "Home" },
-  { href: "/demo", label: "Live demo" },
   { href: "/employer", label: "Employer" },
   { href: "/employee", label: "Employee" },
   { href: "/auditor", label: "Auditor" },

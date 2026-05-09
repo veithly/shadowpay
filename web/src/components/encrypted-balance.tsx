@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Address } from "viem";
 import { userDecryptHandles } from "@/lib/zama";
 import { ADDRESSES, USDT_DECIMALS } from "@/lib/contracts";
-import { formatUSDT, friendlyError } from "@/lib/utils";
+import { formatUSDT, friendlyError, isTransientRelayerError } from "@/lib/utils";
 import { Button, EncryptedValue } from "@/components/ui";
 
 type Props = {
@@ -36,21 +36,37 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
   const isUninitialized = !handle || handle === ZERO_HANDLE;
   const target = contractAddress ?? (ADDRESSES.sepolia.PayrollVault as Address);
 
+  async function attemptDecrypt(): Promise<bigint> {
+    const out = await userDecryptHandles({
+      handles: [{ handle, contractAddress: target }],
+      signTypedDataAsync,
+      signerAddress: address!,
+    });
+    const value = out[handle as string];
+    if (typeof value === "bigint") return value;
+    if (typeof value === "string") return BigInt(value);
+    if (typeof value === "boolean") return value ? 1n : 0n;
+    throw new Error("unexpected cleartext type");
+  }
+
   async function decrypt() {
     if (!address || !handle) return;
     setBusy(true);
     setErr(null);
     try {
-      const out = await userDecryptHandles({
-        handles: [{ handle, contractAddress: target }],
-        signTypedDataAsync,
-        signerAddress: address,
-      });
-      const value = out[handle as string];
-      if (typeof value === "bigint") setCleartext(value);
-      else if (typeof value === "string") setCleartext(BigInt(value));
-      else if (typeof value === "boolean") setCleartext(value ? 1n : 0n);
-      else throw new Error("unexpected cleartext type");
+      // Try once. If the relayer returns a transient validation error
+      // (Zama KMS/Relayer occasionally needs a moment to catch up after a
+      // recent on-chain mutation), wait a beat and silently try again so the
+      // user never sees the raw stack trace.
+      let result: bigint;
+      try {
+        result = await attemptDecrypt();
+      } catch (e) {
+        if (!isTransientRelayerError(e)) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+        result = await attemptDecrypt();
+      }
+      setCleartext(result);
     } catch (e) {
       const msg = friendlyError(e);
       setErr(msg);
@@ -103,8 +119,12 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
         Reveal
       </Button>
       {err && (
-        <span className="text-[12px] text-[var(--danger)] flex items-center gap-1">
-          <AlertCircle className="size-3" /> {err}
+        <span
+          title={err}
+          className="text-[12px] text-[var(--danger)] flex items-center gap-1 max-w-[260px] truncate"
+        >
+          <AlertCircle className="size-3 shrink-0" />
+          <span className="truncate">{err}</span>
         </span>
       )}
     </div>

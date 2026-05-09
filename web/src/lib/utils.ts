@@ -99,7 +99,7 @@ export function relativeTime(ts: number | bigint, nowMs: number = Date.now()) {
 /** Pretty-print a duration in seconds: "30 days" / "2 weeks" / "open-ended". */
 export function humanDuration(seconds: number | bigint) {
   const s = typeof seconds === "bigint" ? Number(seconds) : seconds;
-  if (s <= 0) return "open-ended";
+  if (s <= 0) return "instant";
   if (s < 60) return `${s} sec${s === 1 ? "" : "s"}`;
   if (s < 3600) {
     const m = Math.round(s / 60);
@@ -148,9 +148,22 @@ export function friendlyError(e: unknown): string {
     return "Wallet got out of sync. Reset your account in MetaMask → Advanced and retry.";
   if (/timeout|RPC|503|502|504/i.test(msg))
     return "Sepolia RPC was slow. The transaction may have gone through — refresh in a moment.";
+  // Zama relayer transient validation hiccup — usually resolved by a single retry.
+  // The raw error text is enormous and dumps internal POST URLs, so we always
+  // collapse it to a one-liner.
+  if (/validation failed|requestValidity|USER_DECRYPT|relayer|kms|coprocessor/i.test(msg))
+    return "Encrypted decryption took an extra beat. Tap Reveal again — that almost always works.";
   if (/0x[0-9a-fA-F]{4,}/.test(msg) && msg.length > 120)
     return "On-chain revert. Open the developer console for the raw trace.";
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
+}
+
+/** True if an error from the Zama relayer looks transient and worth retrying. */
+export function isTransientRelayerError(e: unknown): boolean {
+  const raw = (e as any)?.shortMessage || (e as any)?.message || String(e || "");
+  return /validation failed|requestValidity|USER_DECRYPT retry|fetch|timeout|503|502|504|network/i.test(
+    String(raw),
+  );
 }
 
 /** Validate an EVM 0x address. Lower-cases. */

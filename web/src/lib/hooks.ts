@@ -25,9 +25,11 @@ const PERIOD_UNLOCKED_EVENT = parseAbiItem(
 );
 
 const VAULT = ADDRESSES.sepolia.PayrollVault;
-// Approximate Sepolia block at deploy time. Lower than the actual deploy block
-// is safe — just slightly slower to query.
-const FROM_BLOCK = 7_500_000n;
+// Sepolia block at PayrollVault deploy (~10_807_564). We start a few hundred
+// blocks earlier to be safe across redeploys. Using a tight window keeps the
+// `getLogs` scan to a handful of RPC calls instead of ~165 on public nodes,
+// which is the difference between "instant" and "30 second blank screen".
+const FROM_BLOCK = 10_800_000n;
 // publicnode and most free Sepolia RPCs cap eth_getLogs ranges at 50_000.
 // We chunk client-side and fall back to halving the range on errors.
 const LOG_CHUNK = 20_000n;

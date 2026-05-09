@@ -32,7 +32,13 @@ import { NetworkBanner } from "@/components/network-banner";
 import { ADDRESSES, PAYROLL_VAULT_ABI, USDT_DECIMALS } from "@/lib/contracts";
 import { useStreamsForEmployee, type StreamView } from "@/lib/hooks";
 import { publicDecryptHandles } from "@/lib/zama";
-import { formatUSDT, friendlyError, relativeTime, shortAddr } from "@/lib/utils";
+import {
+  formatUSDT,
+  friendlyError,
+  isTransientRelayerError,
+  relativeTime,
+  shortAddr,
+} from "@/lib/utils";
 
 const VAULT = ADDRESSES.sepolia.PayrollVault as Address;
 
@@ -208,7 +214,16 @@ function ClaimFlow({ stream, onDone }: { stream: StreamView; onDone: () => void 
       }) as `0x${string}`;
 
       setStep("decrypt");
-      const dec = await publicDecryptHandles([freshAccrued]);
+      // Relayer occasionally needs an extra beat to catch up after a fresh on-chain
+      // mutation — silently retry once before surfacing an error.
+      let dec: Awaited<ReturnType<typeof publicDecryptHandles>>;
+      try {
+        dec = await publicDecryptHandles([freshAccrued]);
+      } catch (err) {
+        if (!isTransientRelayerError(err)) throw err;
+        await new Promise((r) => setTimeout(r, 1500));
+        dec = await publicDecryptHandles([freshAccrued]);
+      }
       const value = dec.clearValues[freshAccrued as string];
       const cleartext = typeof value === "bigint" ? value : BigInt(value as string);
       if (cleartext === 0n) {

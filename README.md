@@ -124,6 +124,65 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 > button labelled &ldquo;Reveal&rdquo;, &ldquo;Claim now&rdquo;, &ldquo;Unlock&rdquo; in the demo maps 1:1 to a real transaction in
 > the live consoles linked at the top of the page.
 
+### Verified end-to-end on Sepolia
+
+The screenshots below are not mockups — they were captured during a live walkthrough on Sepolia using the
+built-in demo wallets (see [Recording walkthrough](#recording-walkthrough) below). The same `109.31 USDT`
+appears in **all three** roles, which is exactly what we want from a confidential payroll system: one truth,
+three views, all gated by FHE access control.
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="assets/screenshots/11-live-employer.png" alt="Live Employer Console for ShadowPay Demo Inc — Available to claim 9,890.68 USDT, Committed Payroll 59,981.47 USDT (decrypted), Lifetime Paid 109.31 USDT (decrypted)." />
+      <p align="center"><sub><b>Live · Employer</b> — Committed payroll <code>59,981.47 USDT</code>, Lifetime paid <code>109.31 USDT</code>, Available <code>9,890.68 USDT</code> after a real claim.</sub></p>
+    </td>
+    <td width="33%" valign="top">
+      <img src="assets/screenshots/12-live-employee.png" alt="Live Employee portal for the demo employee — Yearly Salary 59,981.47 USDT/yr, Available to Claim 0.00 USDT (just claimed), Lifetime Received 109.31 USDT (decrypted)." />
+      <p align="center"><sub><b>Live · Employee</b> — Yearly salary <code>59,981.47 USDT/yr</code>, Lifetime received <code>109.31 USDT</code>, just-settled wallet balance.</sub></p>
+    </td>
+    <td width="34%" valign="top">
+      <img src="assets/screenshots/13-live-auditor.png" alt="Live Auditor view for ShadowPay Demo Inc — period #196 unlocked, total paid 109.31 USDT decrypted, six earlier periods still ready to unlock." />
+      <p align="center"><sub><b>Live · Auditor</b> — Period <code>#196</code> unlocked, total paid <code>109.31 USDT</code> revealed via KMS — matches the employee&rsquo;s claim exactly.</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Recording walkthrough
+
+Reviewers can reproduce the entire flow in under three minutes from a fresh clone.
+The frontend ships with **built-in demo wallets** (Employer, Employee, Auditor) so there&rsquo;s no MetaMask
+choreography &mdash; pick a role from the floating bar in the bottom-right and the page reconnects in <1s.
+
+```bash
+# 1. Generate + fund three Sepolia demo wallets from your contracts/.env private key.
+#    (Writes web/.env.local with three NEXT_PUBLIC_DEMO_PK_* keys — never commit it!)
+cd web && npm run setup-demo-wallets
+
+# 2. Start the dev server.
+npm run dev   # http://localhost:3000
+```
+
+Then in the browser:
+
+| Step | Role | What to do | Where the number lives |
+|------|------|------------|------------------------|
+| 1 | Employer | Click the floating *Demo · Employer* pill → expand → **Employer**. Mint test USDT (faucet card). | `0x28B4…5116` shows up in the header. |
+| 2 | Employer | Hit **+ New company** &rarr; the auditor field is **pre-filled** with the demo auditor address. Pick a 5-min period for fast feedback. | New row appears in the &ldquo;My companies&rdquo; sidebar. |
+| 3 | Employer | Select the new company &rarr; **Top up the vault** with 10,000 USDT (one approve, one fund). | *Available to claim* shows `10,000.00 USDT`. |
+| 4 | Employer | **Streams &rarr; New stream** &rarr; the employee field is pre-filled. Set 60,000 USDT/yr for one year. | A new row in the streams table; *Committed payroll* turns into a Reveal button. |
+| 5 | Employer | Click **Reveal** on Committed payroll &rarr; one EIP-712 signature, no JSON, no hash. | Cleartext renders inline (`59,981.47 USDT`). |
+| 6 | Employee | Bottom-right pill &rarr; **Employee**. The header switches to `0xE58b…F09b`. Click **Claim now**. | One tap fires `requestClaim` &rarr; KMS publicDecrypt &rarr; `finalizeClaim`. USDT lands in the wallet. |
+| 7 | Employee | Click **Reveal** on Lifetime received. | Cleartext renders (`109.31 USDT`). |
+| 8 | Auditor | Bottom-right pill &rarr; **Auditor** &rarr; pick the company &rarr; **Unlock** any closed period &rarr; **Reveal**. | Period total decrypts to the same `109.31 USDT`. |
+
+The three screenshots above (`11/12/13-live-*.png`) are exactly what you should see at the end of steps 5, 7, 8.
+If a Reveal returns a relayer hiccup, the UI now silently retries once before showing an error &mdash; tap again
+if you ever see a red pill. **You should never see a JSON object, raw hash, or hex handle in the user-facing
+flow.**
+
 ---
 
 ## 60-second tour

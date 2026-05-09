@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { DemoWalletBar } from "@/components/demo-wallet-bar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -83,15 +84,50 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // `suppressHydrationWarning` silences benign mismatches caused by IDE
+  // dev tooling (e.g. Cursor's `data-cursor-ref`) and browser extensions
+  // injecting attributes between SSR and hydration. It only suppresses
+  // the warning on `<html>` / `<body>` themselves — child mismatches
+  // are scrubbed by `<StripIdeAttributes />` below before React hydrates.
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--text-1)]">
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body
+        className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--text-1)]"
+        suppressHydrationWarning
+      >
+        <StripIdeAttributes />
         <Providers>
           <SiteHeader />
           <main className="flex-1 w-full">{children}</main>
           <SiteFooter />
+          <DemoWalletBar />
         </Providers>
       </body>
     </html>
+  );
+}
+
+/**
+ * Cursor's IDE browser injects `data-cursor-ref="..."` attributes into the
+ * SSR HTML so its snapshot tool can target elements. Those attributes are
+ * absent from the React tree on the client which trips the hydration
+ * mismatch dialog and obscures real bugs during recording sessions. This
+ * tiny inline script strips them BEFORE `next/script` runs hydration so
+ * React sees a clean DOM. Production builds still ship a SSR/CSR-identical
+ * tree because Cursor's attributes only exist when the IDE proxy is in
+ * the loop.
+ */
+function StripIdeAttributes() {
+  return (
+    <script
+      // eslint-disable-next-line react/no-danger
+      dangerouslySetInnerHTML={{
+        __html: `(function(){try{var n=document.querySelectorAll('[data-cursor-ref]');for(var i=0;i<n.length;i++){n[i].removeAttribute('data-cursor-ref');}}catch(e){}})();`,
+      }}
+    />
   );
 }

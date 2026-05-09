@@ -50,6 +50,7 @@ import {
   type CompanyView,
 } from "@/lib/hooks";
 import { encryptUint64ForContract } from "@/lib/zama";
+import { DEMO_ROLE_ADDRESSES } from "@/lib/wagmi";
 import {
   annualToRate,
   formatUSDT,
@@ -238,9 +239,13 @@ function CreateCompanyForm({ onCreated }: { onCreated: () => void }) {
   const { writeContractAsync, isPending } = useWriteContract();
   const client = usePublicClient();
   const [name, setName] = useState("Acme Labs");
-  const [auditor, setAuditor] = useState("");
-  const [auditDelayDays, setAuditDelayDays] = useState("1");
-  const [periodDays, setPeriodDays] = useState("30");
+  // Pre-fill auditor with the demo auditor wallet if env keys are configured.
+  // Saves the recording-time host from copy-pasting a 42-character hex.
+  const [auditor, setAuditor] = useState<string>(() => DEMO_ROLE_ADDRESSES.auditor ?? "");
+  // Period + delay are stored as raw seconds so we can support the
+  // sub-day "5 min demo" preset without juggling units in submit().
+  const [periodSec, setPeriodSec] = useState<number>(30 * 86400);
+  const [auditDelaySec, setAuditDelaySec] = useState<number>(86400);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -249,10 +254,12 @@ function CreateCompanyForm({ onCreated }: { onCreated: () => void }) {
         description: "It should look like 0x followed by 40 hex characters.",
       });
     }
-    const ad = Number(auditDelayDays);
-    const pd = Number(periodDays);
-    if (!Number.isFinite(pd) || pd < 1) return toast.error("Period length must be at least 1 day");
-    if (!Number.isFinite(ad) || ad < 0) return toast.error("Audit delay can't be negative");
+    if (!Number.isFinite(periodSec) || periodSec < 60) {
+      return toast.error("Period length must be at least 1 minute");
+    }
+    if (!Number.isFinite(auditDelaySec) || auditDelaySec < 0) {
+      return toast.error("Audit delay can't be negative");
+    }
     try {
       const tx = await writeContractAsync({
         address: VAULT,
@@ -261,8 +268,8 @@ function CreateCompanyForm({ onCreated }: { onCreated: () => void }) {
         args: [
           name,
           auditor as Address,
-          BigInt(ad * 86400),
-          BigInt(pd * 86400),
+          BigInt(Math.floor(auditDelaySec)),
+          BigInt(Math.floor(periodSec)),
         ],
       });
       toast.info("Creating your company on Sepolia…", { description: "We'll let you know once the network confirms." });
@@ -293,20 +300,33 @@ function CreateCompanyForm({ onCreated }: { onCreated: () => void }) {
               onChange={setAuditor}
               placeholder="0x… auditor wallet"
               selfLabel="I'm the auditor (use my wallet)"
+              demoRoles={["auditor"]}
             />
           </FieldRow>
-          <FieldRow label="Audit reporting period" htmlFor="p" hint="Auditors get one decryption window per period. 30 days is a good default.">
-            <div className="flex items-center gap-2">
-              <Input id="p" type="number" min={1} value={periodDays} onChange={(e) => setPeriodDays(e.target.value)} className="max-w-[120px]" />
-              <span className="text-[13px] text-[var(--text-3)]">days</span>
-              <PeriodPresets onPick={(d) => setPeriodDays(String(d))} />
-            </div>
+          <FieldRow
+            label="Audit reporting period"
+            htmlFor="p"
+            hint="Auditors get one decryption window per period. Use the 5 min preset to demo the unlock flow live."
+          >
+            <DurationPicker
+              id="p"
+              value={periodSec}
+              onChange={setPeriodSec}
+              presets={PERIOD_PRESETS}
+            />
           </FieldRow>
-          <FieldRow label="Audit delay" htmlFor="ad" hint="Buffer before auditors can decrypt — gives employees time to dispute. 1 day works for most teams.">
-            <div className="flex items-center gap-2">
-              <Input id="ad" type="number" min={0} value={auditDelayDays} onChange={(e) => setAuditDelayDays(e.target.value)} className="max-w-[120px]" />
-              <span className="text-[13px] text-[var(--text-3)]">days</span>
-            </div>
+          <FieldRow
+            label="Audit delay"
+            htmlFor="ad"
+            hint="Cool-down between period end and auditor unlock. Pick 'Now' to skip the wait during recordings."
+          >
+            <DurationPicker
+              id="ad"
+              value={auditDelaySec}
+              onChange={setAuditDelaySec}
+              presets={DELAY_PRESETS}
+              allowZero
+            />
           </FieldRow>
         </CardBody>
         <div className="px-5 py-3 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2">
@@ -317,20 +337,67 @@ function CreateCompanyForm({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function PeriodPresets({ onPick }: { onPick: (days: number) => void }) {
-  const presets = [7, 14, 30, 90];
+type DurationPreset = { label: string; sec: number; demo?: boolean };
+
+const PERIOD_PRESETS: DurationPreset[] = [
+  { label: "5 min", sec: 5 * 60, demo: true },
+  { label: "1 hr", sec: 3600 },
+  { label: "1 day", sec: 86400 },
+  { label: "7 days", sec: 7 * 86400 },
+  { label: "30 days", sec: 30 * 86400 },
+  { label: "90 days", sec: 90 * 86400 },
+];
+
+const DELAY_PRESETS: DurationPreset[] = [
+  { label: "Now", sec: 0, demo: true },
+  { label: "1 hr", sec: 3600 },
+  { label: "1 day", sec: 86400 },
+  { label: "7 days", sec: 7 * 86400 },
+];
+
+/**
+ * Friendlier than two number inputs side-by-side: chip presets cover 95%
+ * of real-world cases and the "5 min" / "Now" demo chips let recording
+ * hosts walk through the full audit unlock flow on camera.
+ */
+function DurationPicker({
+  id,
+  value,
+  onChange,
+  presets,
+  allowZero,
+}: {
+  id?: string;
+  value: number;
+  onChange: (sec: number) => void;
+  presets: DurationPreset[];
+  allowZero?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-1">
-      {presets.map((d) => (
-        <button
-          key={d}
-          type="button"
-          onClick={() => onPick(d)}
-          className="text-[12px] px-2 py-1 rounded-[6px] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text-2)] cursor-pointer"
-        >
-          {d}d
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center gap-1.5" id={id}>
+      {presets.map((p) => {
+        const active = p.sec === value;
+        return (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => onChange(p.sec)}
+            className={`text-[12px] px-2.5 py-1 rounded-[8px] border cursor-pointer transition-colors ${
+              active
+                ? "bg-[var(--accent)] border-[var(--accent-deep)] text-[var(--accent-ink)] font-medium"
+                : "bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-2)] hover:bg-[var(--surface-3)]"
+            } ${p.demo && !active ? "border-dashed" : ""}`}
+            title={p.demo ? "Demo / fast preset for recording" : `${p.sec.toLocaleString()} seconds`}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+      {!presets.some((p) => p.sec === value) && (
+        <span className="text-[11px] font-mono text-[var(--text-3)] ml-1">
+          ≈ {humanDuration(BigInt(value))}{!allowZero && value < 60 ? " · too short" : ""}
+        </span>
+      )}
     </div>
   );
 }
@@ -693,7 +760,9 @@ function CreateStreamForm({ company, onCreated }: { company: CompanyView; onCrea
   const { address } = useAccount();
   const client = usePublicClient();
   const { writeContractAsync, isPending } = useWriteContract();
-  const [employee, setEmployee] = useState("");
+  // Pre-fill the employee with the demo employee wallet when env keys are
+  // present — keeps the recording flow zero-typing.
+  const [employee, setEmployee] = useState<string>(() => DEMO_ROLE_ADDRESSES.employee ?? "");
   const [annual, setAnnual] = useState("60000");
   const [days, setDays] = useState("365");
   const [encrypting, setEncrypting] = useState(false);
@@ -777,6 +846,7 @@ function CreateStreamForm({ company, onCreated }: { company: CompanyView; onCrea
               onChange={setEmployee}
               placeholder="0x… employee wallet"
               excludeSelf
+              demoRoles={["employee"]}
             />
           </FieldRow>
           <FieldRow label="Annual salary" htmlFor="ann" hint={`≈ ${dailyAnnual.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT per day`}>
