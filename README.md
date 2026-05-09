@@ -64,36 +64,39 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
-## 30-second narrated walkthrough (live Sepolia)
+## 3.5-minute narrated walkthrough · live Sepolia · 中文配音
 
 <p align="center">
   <a href="assets/shadowpay-teaser-narrated.mp4">
-    <img src="assets/shadowpay-teaser-narrated.gif" alt="ShadowPay narrated walkthrough — 7 scenes with burned-in subtitles and TTS narration: title → hero pitch → demo wallet bar → Employer console → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
+    <img src="assets/shadowpay-teaser-narrated.gif" alt="ShadowPay narrated walkthrough — 17 scenes covering the full Sepolia flow: title → problem framing → FHE solution → demo wallet bar → Employer create/fund/stream/reveal → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>Full <a href="assets/shadowpay-teaser-narrated.mp4">1920×1080 narrated MP4</a> with English subtitles burned in and a TTS placeholder voice (Microsoft David, swap with your own at any time using the per-scene MP3s in <code>video-teaser/_audio/</code> — captions live in <code>video-teaser/narration.srt</code>). A <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> and a <a href="assets/shadowpay-teaser.gif">silent GIF</a> are also committed for embedding contexts that ignore audio. The full voiceover-ready human-recording script is in <a href="docs/recording-script.md">docs/recording-script.md</a>; OBS/QuickTime setup in <a href="docs/recording-setup.md">docs/recording-setup.md</a>.</sub>
+  <sub>Full <a href="assets/shadowpay-teaser-narrated.mp4">1920×1080 narrated MP4 (3 min 30 s, 17 scenes, 6.5 MB)</a> with Chinese subtitles burned in and a Spark-TTS-0.5B voiceover (Gitee AI, async API, ~95 s/scene queue-time, 4-way parallel render, fully resumable). Per-scene MP3s in <code>video-teaser/_audio/</code>; SRT captions in <code>video-teaser/_audio/narration.srt</code>; manifest in <code>video-teaser/_audio/narration.txt</code>. The full voiceover-ready human-recording script is in <a href="docs/recording-script.md">docs/recording-script.md</a>; OBS/QuickTime setup in <a href="docs/recording-setup.md">docs/recording-setup.md</a>; a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> is kept for embedding contexts that ignore audio.</sub>
 </p>
 
 <details>
-  <summary><sub><b>Rebuild from scratch</b> (≈45 s on a modern laptop)</sub></summary>
+  <summary><sub><b>Rebuild from scratch</b> (≈10 min: ~9 min Spark-TTS render + ~2 min stitch)</sub></summary>
 
 ```bash
-# 1. Generate per-scene narration audio + SRT (placeholder TTS via Windows SAPI;
-#    fallback chain is Edge-TTS neural → SAPI offline)
-SHADOWPAY_TTS=sapi python video-teaser/narrate.py
+# 1. Generate 17 per-scene narration MP3s + SRT/manifest via Spark-TTS-0.5B.
+#    Resumable: re-run after a network hiccup; cached scenes are skipped.
+#    Backend chain: gitee (default) → edge → sapi (override with SHADOWPAY_TTS=)
+GITEE_AI_API_KEY=<your-key> python video-teaser/narrate.py
 
-# 2. Stitch screenshots + audio + subtitles → assets/shadowpay-teaser-narrated.mp4
-bash video-teaser/build_narrated.sh
+# 2. Stitch screenshots + per-scene audio + subtitles → assets/shadowpay-teaser-narrated.mp4
+#    Reads scene durations from narration.txt so any script edit is picked up.
+python video-teaser/build_narrated.py
 
 # 3. (optional) Rebuild the silent 21s cut → assets/shadowpay-teaser.mp4
 bash video-teaser/build.sh
 ```
 
-Edit `CAPTIONS` in `video-teaser/narrate.py` to change voiceover lines; rerun
-the two scripts above. The whole pipeline is deterministic — same input,
-same output, so you can review diffs in PRs.
+Edit `SCENES` in `video-teaser/narrate.py` to change the script (each scene
+has `image`, `caption`, `narration`); rerun the two Python scripts above.
+The pipeline is deterministic and resumable — same input, same output, no
+need to re-render scenes that haven't changed.
 
 </details>
 

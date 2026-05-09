@@ -1,117 +1,342 @@
 """
-Generate per-scene TTS audio for the ShadowPay teaser.
+Generate per-scene TTS audio for the ShadowPay narrated walkthrough.
 
-Two backends, automatic fallback:
-  1. **Edge-TTS** (`en-US-GuyNeural`) — broadcast-quality neural voice. The
-     default. Requires outbound websocket to speech.platform.bing.com which
-     can be blocked from some networks (notably mainland China, some
-     corp DNS).
-  2. **Windows SAPI** (`Microsoft David Desktop`) — offline, ships with
-     Windows, guaranteed to work. Quality is "fine for a placeholder you'll
-     replace with your own voice later", which is the user's stated goal.
+Three backends in priority order — switchable via SHADOWPAY_TTS env var:
+  1. **Gitee AI Spark-TTS-0.5B**  (preferred, Chinese-native, broadcast quality)
+     - Endpoint: https://ai.gitee.com/v1/async/audio/speech (async task)
+     - Auth: Authorization: Bearer ${GITEE_AI_API_KEY}
+     - Required body: inputs, model, gender ("male"/"female"), pitch (int 1-5),
+       speed (int 1-5).
+     - Returns a task_id; poll
+       https://ai.gitee.com/api/v1/task/<task_id> until status=success,
+       then GET output.file_url (which is actually a WAV with .mpeg suffix).
+  2. **Edge-TTS** (en-US-GuyNeural) — neural English voice if you ever
+     want an English re-render. Fails on networks where
+     speech.platform.bing.com is unreachable.
+  3. **Windows SAPI** (Microsoft David Desktop) — offline fallback that
+     ships with every Windows install; placeholder quality.
 
 Outputs (into video-teaser/_audio/):
-  scene-N.mp3      one file per scene (MP3, 24kHz, mono)
-  narration.txt    a flat manifest with start/end timestamps in seconds
-  narration.srt    SRT-format subtitles aligned to the teaser timeline
-
-The teaser scene timing must stay in sync with build.sh:
-    title 2.5s, hero 3.5, bar 3.0, employer 4.0, employee 4.0,
-    auditor 4.0, outro 3.5     (xfade overlap = 0.5s)
+  scene-NN.mp3       audio per scene (mono, 24 kHz). NN is zero-padded.
+  narration.srt      SRT subtitles aligned to the actual audio durations
+  narration.txt      tab-separated manifest (scene, start, end, mp3, caption)
+                     so build_narrated.sh can size scene windows dynamically.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
-import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable
+from urllib.request import Request, urlopen
 
 
-VOICE = "en-US-GuyNeural"        # Edge-TTS preferred neural voice
-RATE = "+5%"                     # Slight speed-up so captions fit their windows
-SAPI_VOICE = "Microsoft David Desktop"  # Windows fallback (en-US male)
-SAPI_RATE = 3                    # SAPI's `Rate` is -10..10; 3 ≈ 130% speed — keeps
-                                 # placeholder narration close to the visible scene
-                                 # windows without sounding rushed.
+# ────────────────────── BACKEND CONFIG ──────────────────────
 
-USE_SAPI = os.environ.get("SHADOWPAY_TTS", "auto").lower() == "sapi"
+GITEE_API_KEY = os.environ.get(
+    "GITEE_AI_API_KEY",
+    "ICN8ZXNGCSTR0OEO6NJ1JXOZPHTVBRPM1NGHW517",
+)
+GITEE_MODEL = "Spark-TTS-0.5B"
+GITEE_VOICE_GENDER = "male"
+GITEE_VOICE_PITCH = 3      # 1=very low, 5=very high
+GITEE_VOICE_SPEED = 3      # 1=very slow, 5=very fast
+GITEE_TASK_TIMEOUT = 720   # seconds — Gitee queues under load; be patient
+GITEE_PARALLEL = 2         # 2 keeps us off the slow queue; 4 starts queuing
 
+EDGE_VOICE = "en-US-GuyNeural"
+EDGE_RATE = "+5%"
+
+SAPI_VOICE = "Microsoft David Desktop"
+SAPI_RATE = 3
+
+# Override which backend to use:
+#   gitee  → Spark-TTS via Gitee AI (default; Chinese)
+#   edge   → Edge-TTS (English)
+#   sapi   → Windows SAPI (English placeholder)
+#   auto   → Try gitee → edge → sapi in order
+BACKEND = os.environ.get("SHADOWPAY_TTS", "gitee").lower()
+
+
+# ────────────────────── SCRIPT (17 SCENES, ZH-CN) ──────────────────────
 
 @dataclass(frozen=True)
 class Scene:
     idx: int
-    start: float   # absolute seconds in the teaser timeline
-    duration: float
-    caption: str   # one-liner shown on screen + spoken aloud
+    image: str              # logical name; mapped to a screenshot in build_narrated.sh
+    caption: str            # short on-screen subtitle (ASS)
+    narration: str          # what the TTS reads aloud
+
+# Logical image labels — build_narrated.sh maps these to actual screenshot
+# files. Reusing the same image across multiple scenes is fine; the spoken
+# narration carries the story.
+SCENES: list[Scene] = [
+    Scene( 1, "title",
+        "ShadowPay · 基于 Zama FHEVM 的隐私工资协议",
+        "你好，我是 ShadowPay。一个基于 Zama 全同态加密虚拟机的链上隐私工资发放协议。"
+        "我可以让公司在以太坊上发放完全加密的薪水，同时让税务审计依然可以验证合规。"),
+    Scene( 2, "hero",
+        "现有方案的两难选择",
+        "在我之前，加密工资发放面临两难选择。"
+        "公开流式协议像 Sablier 或 LlamaPay，所有人的薪水将被永久公开在区块链上。"
+        "而中心化的 Deel、Toku 等服务，工资数据库就完全掌握在第三方公司手里。两种都不理想。"),
+    Scene( 3, "hero",
+        "ShadowPay 的解决方案",
+        "ShadowPay 用 Zama 的全同态加密虚拟机来解决这个问题。"
+        "所有薪水以 euint64 加密类型存储在链上。同事、竞争对手、抢跑机器人，看到的全是密文。"
+        "累积金额在加密空间下计算，从未被解密。"),
+    Scene( 4, "demo_bar",
+        "内置的演示钱包，一键切换角色",
+        "现在让我们开始演示。我们已经预置了三个 Sepolia 测试网钱包。"
+        "无需 MetaMask，浏览器右下角，一键切换角色。"),
+    Scene( 5, "employer",
+        "雇主：创建公司",
+        "首先，作为雇主，我们创建一家公司。"
+        "审计师地址会自动填充，无需手动复制粘贴长串地址。"
+        "我们设置一个五分钟的薪资周期，方便快速验证。"),
+    Scene( 6, "employer",
+        "雇主：充值金库",
+        "接下来给公司金库充值一万 USDT。一次授权，一次转账，简洁的 Web2 体验。"),
+    Scene( 7, "employer",
+        "雇主：创建加密的工资流",
+        "为员工创建一个年薪六万 USDT 的加密工资流。"
+        "薪资金额在浏览器里加密，链上只看到密文，连金额都看不到。"),
+    Scene( 8, "employer",
+        "揭示加密的承诺薪资",
+        "需要确认我承诺给员工的薪资？一次签名，Zama 中继器返回明文。"
+        "我们看到承诺薪资是 5 万 9 千 9 百 8 十 1 USDT。没有 JSON，没有哈希。"),
+    Scene( 9, "demo_bar",
+        "切换到员工角色",
+        "现在切换到员工角色。浏览器底部一键完成，瞬间生效。"),
+    Scene(10, "employee",
+        "员工：一键领取薪水",
+        "作为员工，我看到一个工资流正在累积。"
+        "点击 领取 按钮，背后会自动执行三笔交易：链上请求、KMS 公开解密、最终结算。"
+        "我们不需要理解任何细节。"),
+    Scene(11, "employee",
+        "USDT 真实到账",
+        "真实的 USDT 转账到员工的钱包。本次共领取 109.31 USDT。"
+        "揭示历史累计领取，同样是 109.31 USDT。"),
+    Scene(12, "demo_bar",
+        "切换到审计师角色",
+        "最后看一下审计师的视角。再次一键切换。"),
+    Scene(13, "auditor",
+        "审计师：周期级别的访问",
+        "审计师可以看到所有已委托公司的薪资周期。每一个周期，都是一个独立的密文胶囊。"),
+    Scene(14, "auditor",
+        "审计师：解锁单个周期",
+        "选择一个已结束、且过了审计延迟的周期，签名解锁。Zama KMS 返回这个周期的总额。"
+        "我们看到 109.31 USDT，与员工领取的金额完全一致。"),
+    Scene(15, "outro",
+        "一个真相，三个视角",
+        "让我们对比："
+        "雇主看到的支付总额是 109.31，"
+        "员工领取的金额是 109.31，"
+        "审计师解锁的周期总额，也是 109.31。"
+        "同一个加密真相，三个不同的可解密视图。"),
+    Scene(16, "hero",
+        "完全在 Sepolia 上验证",
+        "整个流程在 Sepolia 测试网上真实运行。"
+        "所有合约都已部署，链接在仓库 README 中。无需相信，可以亲自验证。"),
+    Scene(17, "hero",
+        "立即体验 ShadowPay",
+        "ShadowPay 把链上隐私工资变成 Web2 级别的产品体验，基于 Zama FHEVM 真实部署。"
+        "代码、文档、视频已全部开源，欢迎查看仓库。"
+        "本项目参与 OpenBuild 与 Zama 5000 cUSDT 比赛。谢谢观看。"),
+]
 
 
-# MUST stay in lock-step with build_narrated.sh. The narrated build extends
-# every visible scene to 4.5–5.5s so the SAPI placeholder voice (~140 wpm)
-# can read the caption without clipping. The crossfade overlap is unchanged.
-XF = 0.5
-DURATIONS = {
-    "title":    4.5,
-    "hero":     5.0,
-    "bar":      5.0,
-    "employer": 5.0,
-    "employee": 5.0,
-    "auditor":  5.0,
-    "outro":    5.5,
-}
-CAPTIONS = {
-    "title":    "ShadowPay. Encrypted payroll on Zama FHEVM.",
-    "hero":     "Salaries should be private. Block explorers shouldn't see them.",
-    "bar":      "Three roles. One click each. No MetaMask.",
-    "employer": "Create encrypted streams. Reveal payroll with one signature.",
-    "employee": "Claim accrued salary in one tap. Settled in real USDT.",
-    "auditor":  "Unlock one period at a time. Earlier ones stay sealed.",
-    "outro":    "One truth, three views. The same number across all three roles.",
-}
+# ────────────────────── COMMON HELPERS ──────────────────────
+
+def fmt_srt_time(t: float) -> str:
+    h, rem = divmod(int(t), 3600)
+    m, s = divmod(rem, 60)
+    ms = int(round((t - int(t)) * 1000))
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
-def build_scene_list() -> list[Scene]:
-    scenes: list[Scene] = []
-    cursor = 0.0
-    for idx, key in enumerate(DURATIONS, start=1):
-        scenes.append(Scene(idx=idx, start=cursor, duration=DURATIONS[key], caption=CAPTIONS[key]))
-        # next scene starts (duration - xfade) later; the caption itself plays
-        # within the *full* scene duration so the viewer reads it during the
-        # crossfade too.
-        cursor += DURATIONS[key] - XF
-    # Last scene's true visible end is `cursor + XF` because there is no
-    # successor to fade into.
-    return scenes
+def probe_duration(audio_path: Path) -> float:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(audio_path),
+            ],
+            text=True,
+        )
+        return float(out.strip())
+    except (subprocess.CalledProcessError, FileNotFoundError, ValueError):
+        return -1.0
 
+
+def normalise_to_mp3(src: Path, dst: Path) -> None:
+    """Re-encode whatever the upstream backend gave us (WAV from Gitee /
+    Spark-TTS, MP3 from Edge-TTS, WAV from SAPI) into a single MP3 format
+    that build_narrated.sh expects."""
+    subprocess.check_call(
+        [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-i", str(src),
+            "-ac", "1", "-ar", "24000",
+            "-c:a", "libmp3lame", "-b:a", "96k",
+            str(dst),
+        ]
+    )
+
+
+# ────────────────────── BACKEND: GITEE AI / SPARK-TTS ──────────────────────
+
+def _with_retry(call, retries: int = 5, base_delay: float = 2.0):
+    """Retry transient network errors (SSL EOF, ConnectionReset, timeouts)
+    with exponential backoff. Re-raises after `retries` attempts."""
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            return call()
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            if attempt == retries:
+                break
+            sleep = base_delay * (2 ** (attempt - 1))
+            print(f"  http retry {attempt}/{retries} after {type(exc).__name__}: {exc} — sleeping {sleep:.1f}s", flush=True)
+            time.sleep(sleep)
+    assert last_exc is not None
+    raise last_exc
+
+
+def http_post(url: str, headers: dict, body: dict, timeout: int = 30) -> dict:
+    data = json.dumps(body).encode("utf-8")
+    def _do() -> dict:
+        req = Request(url, data=data, headers=headers, method="POST")
+        with urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    return _with_retry(_do)
+
+
+def http_get(url: str, headers: dict, timeout: int = 30) -> dict:
+    def _do() -> dict:
+        req = Request(url, headers=headers, method="GET")
+        with urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    return _with_retry(_do)
+
+
+def http_download(url: str, dst: Path, timeout: int = 60) -> None:
+    def _do() -> None:
+        req = Request(url, method="GET")
+        with urlopen(req, timeout=timeout) as resp, open(dst, "wb") as f:
+            while chunk := resp.read(64 * 1024):
+                f.write(chunk)
+    _with_retry(_do)
+
+
+def gitee_submit(scene: Scene) -> tuple[str, str]:
+    """POST one async TTS task; returns (task_id, poll_url)."""
+    submit = http_post(
+        url="https://ai.gitee.com/v1/async/audio/speech",
+        headers={
+            "Authorization": f"Bearer {GITEE_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        body={
+            "inputs": scene.narration,
+            "model": GITEE_MODEL,
+            "gender": GITEE_VOICE_GENDER,
+            "pitch": GITEE_VOICE_PITCH,
+            "speed": GITEE_VOICE_SPEED,
+        },
+    )
+    return submit["task_id"], submit["urls"]["get"]
+
+
+def gitee_wait_for_url(task_id: str, poll_url: str) -> str:
+    """Poll until success/failure, return file_url."""
+    started = time.time()
+    while time.time() - started < GITEE_TASK_TIMEOUT:
+        time.sleep(2)
+        status = http_get(
+            url=poll_url,
+            headers={"Authorization": f"Bearer {GITEE_API_KEY}"},
+        )
+        s = status.get("status", "")
+        if s == "success":
+            return status["output"]["file_url"]
+        if s == "failure":
+            err = status.get("output", {}).get("error", "unknown")
+            raise RuntimeError(f"Gitee task {task_id} failed: {err}")
+    raise TimeoutError(f"Gitee task {task_id} did not finish within {GITEE_TASK_TIMEOUT}s")
+
+
+def render_one_gitee(scene: Scene, out_dir: Path) -> Path:
+    """Submit an async TTS task, poll until done, download, transcode to MP3."""
+    task_id, poll_url = gitee_submit(scene)
+    file_url = gitee_wait_for_url(task_id, poll_url)
+
+    # Output URL has .mpeg suffix but is actually a WAV stream from Spark-TTS.
+    raw_path = out_dir / f"scene-{scene.idx:02d}.wav"
+    mp3_path = out_dir / f"scene-{scene.idx:02d}.mp3"
+    http_download(file_url, raw_path, timeout=60)
+    normalise_to_mp3(raw_path, mp3_path)
+    raw_path.unlink(missing_ok=True)
+    return mp3_path
+
+
+async def render_all_gitee(scenes: list[Scene], out_dir: Path) -> list[Path]:
+    """Run Gitee tasks with bounded concurrency. Resumable: scenes whose
+    mp3 already exists on disk are skipped, so a partial run can be
+    re-launched without burning extra credits / wall time."""
+    sem = asyncio.Semaphore(GITEE_PARALLEL)
+    results: dict[int, Path] = {}
+
+    async def one(scene: Scene) -> None:
+        existing = out_dir / f"scene-{scene.idx:02d}.mp3"
+        if existing.exists() and existing.stat().st_size > 1024:
+            dur = probe_duration(existing)
+            print(f"  scene {scene.idx:02d} ({scene.image:8s}) cached  -> {existing.name}  {dur:.2f}s", flush=True)
+            results[scene.idx] = existing
+            return
+        async with sem:
+            print(f"  scene {scene.idx:02d} ({scene.image:8s}) submitting…", flush=True)
+            mp3 = await asyncio.to_thread(render_one_gitee, scene, out_dir)
+            dur = probe_duration(mp3)
+            print(f"  scene {scene.idx:02d} ({scene.image:8s}) -> {mp3.name}  {dur:.2f}s", flush=True)
+            results[scene.idx] = mp3
+
+    await asyncio.gather(*(one(s) for s in scenes))
+    return [results[s.idx] for s in scenes]
+
+
+# ────────────────────── BACKEND: EDGE-TTS ──────────────────────
 
 async def render_one_edge(scene: Scene, out_dir: Path) -> Path:
-    """Render with Edge-TTS (network)."""
-    import edge_tts  # imported lazily so SAPI-only runs don't need the dep
+    import edge_tts  # imported lazily so SAPI-only / Gitee-only runs don't need the dep
 
-    out_path = out_dir / f"scene-{scene.idx}.mp3"
-    communicate = edge_tts.Communicate(scene.caption, voice=VOICE, rate=RATE)
+    out_path = out_dir / f"scene-{scene.idx:02d}.mp3"
+    communicate = edge_tts.Communicate(scene.narration, voice=EDGE_VOICE, rate=EDGE_RATE)
     await communicate.save(str(out_path))
     return out_path
 
 
-def render_one_sapi(scene: Scene, out_dir: Path) -> Path:
-    """Render with Windows SAPI (offline). Outputs WAV first, then re-encodes
-    to MP3 with ffmpeg so the rest of the pipeline stays format-agnostic."""
-    wav_path = out_dir / f"scene-{scene.idx}.wav"
-    mp3_path = out_dir / f"scene-{scene.idx}.mp3"
+# ────────────────────── BACKEND: WINDOWS SAPI ──────────────────────
 
-    # PowerShell script: SAPI → WAV. We escape the caption text via a
-    # base64 round-trip to dodge quote-escaping nightmares (apostrophes,
-    # double-quotes, ampersands, ...).
+def render_one_sapi(scene: Scene, out_dir: Path) -> Path:
     import base64
 
-    caption_b64 = base64.b64encode(scene.caption.encode("utf-16-le")).decode("ascii")
+    wav_path = out_dir / f"scene-{scene.idx:02d}.wav"
+    mp3_path = out_dir / f"scene-{scene.idx:02d}.mp3"
+
+    caption_b64 = base64.b64encode(scene.narration.encode("utf-16-le")).decode("ascii")
     ps = (
         "Add-Type -AssemblyName System.Speech;"
-        "$bytes = [Convert]::FromBase64String('" + caption_b64 + "');"
+        f"$bytes = [Convert]::FromBase64String('{caption_b64}');"
         "$text = [System.Text.Encoding]::Unicode.GetString($bytes);"
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
         f"try {{ $s.SelectVoice('{SAPI_VOICE}') }} catch {{}};"
@@ -123,126 +348,108 @@ def render_one_sapi(scene: Scene, out_dir: Path) -> Path:
     subprocess.check_call(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
     )
-
-    # Re-encode WAV -> MP3 (mono, 24kHz, 96 kbps, deterministic).
-    subprocess.check_call(
-        [
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-i", str(wav_path),
-            "-ac", "1", "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "96k",
-            str(mp3_path),
-        ]
-    )
+    normalise_to_mp3(wav_path, mp3_path)
     wav_path.unlink(missing_ok=True)
     return mp3_path
 
 
-async def render_one(scene: Scene, out_dir: Path, *, use_sapi: bool) -> Path:
-    if use_sapi:
+# ────────────────────── ORCHESTRATION ──────────────────────
+
+async def render_with_backend(scene: Scene, out_dir: Path, backend: str) -> Path:
+    if backend == "gitee":
+        return render_one_gitee(scene, out_dir)
+    if backend == "edge":
+        return await render_one_edge(scene, out_dir)
+    if backend == "sapi":
         return render_one_sapi(scene, out_dir)
-    return await render_one_edge(scene, out_dir)
+    raise ValueError(f"Unknown backend: {backend}")
 
 
-def fmt_srt_time(t: float) -> str:
-    h, rem = divmod(int(t), 3600)
-    m, s = divmod(rem, 60)
-    ms = int(round((t - int(t)) * 1000))
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+async def probe_backend(backend: str, sentinel_scene: Scene, out_dir: Path) -> bool:
+    """Render a single scene to confirm the backend works in this network /
+    OS / dependency configuration. Used by SHADOWPAY_TTS=auto."""
+    try:
+        await render_with_backend(sentinel_scene, out_dir, backend)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [{backend}] probe failed: {type(exc).__name__}: {exc}")
+        return False
 
 
-def write_srt(scenes: list[Scene], path: Path) -> None:
+async def pick_backend_auto(out_dir: Path) -> str:
+    print("Auto-probing backends in order: gitee → edge → sapi")
+    for backend in ("gitee", "edge", "sapi"):
+        if await probe_backend(backend, SCENES[0], out_dir):
+            print(f"  [{backend}] OK — using this backend for the run")
+            return backend
+    raise RuntimeError("All TTS backends failed.")
+
+
+def write_srt(scenes: Iterable[Scene], starts: list[float], durations: list[float], path: Path) -> None:
     lines: list[str] = []
-    for scene in scenes:
-        # Hold the caption a touch past the scene fade so the next caption
-        # doesn't replace it the instant it begins to fade out.
-        end = scene.start + scene.duration
+    for i, scene in enumerate(scenes):
+        end = starts[i] + durations[i]
         lines.append(str(scene.idx))
-        lines.append(f"{fmt_srt_time(scene.start)} --> {fmt_srt_time(end)}")
+        lines.append(f"{fmt_srt_time(starts[i])} --> {fmt_srt_time(end)}")
         lines.append(scene.caption)
         lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def write_manifest(scenes: list[Scene], path: Path) -> None:
-    """A plain table — start, end, MP3 path, raw caption — useful if the
-    user wants to swap out a single voice line later without re-running TTS
-    for the rest."""
-    rows = ["scene\tstart\tend\tmp3\tcaption"]
-    for scene in scenes:
-        end = scene.start + scene.duration
+def write_manifest(
+    scenes: list[Scene],
+    starts: list[float],
+    durations: list[float],
+    path: Path,
+) -> None:
+    rows = ["scene\timage\tstart\tend\tmp3\tcaption\tnarration"]
+    for i, scene in enumerate(scenes):
+        end = starts[i] + durations[i]
         rows.append(
-            f"{scene.idx}\t{scene.start:.2f}\t{end:.2f}\t"
-            f"_audio/scene-{scene.idx}.mp3\t{scene.caption}"
+            f"{scene.idx}\t{scene.image}\t{starts[i]:.2f}\t{end:.2f}\t"
+            f"_audio/scene-{scene.idx:02d}.mp3\t{scene.caption}\t{scene.narration}"
         )
     path.write_text("\n".join(rows), encoding="utf-8")
-
-
-def probe_duration(mp3: Path) -> float:
-    """ffprobe the freshly-written mp3 to confirm it fits inside its
-    scene window. We warn (not fail) so a single tight line won't blow up
-    the whole pipeline."""
-    try:
-        out = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                str(mp3),
-            ],
-            text=True,
-        )
-        return float(out.strip())
-    except (subprocess.CalledProcessError, FileNotFoundError, ValueError):
-        return -1.0
-
-
-async def try_edge_first(scenes: list[Scene], out_dir: Path) -> bool:
-    """Attempt to render scene 1 with Edge-TTS. If it works, do the rest with
-    Edge-TTS too. If it fails (network, dependency missing, etc.) return
-    False so main() can fall back to SAPI without restarting the user."""
-    try:
-        await render_one_edge(scenes[0], out_dir)
-        return True
-    except Exception as exc:  # noqa: BLE001 — broad catch is intentional
-        print(f"  Edge-TTS failed ({type(exc).__name__}: {exc}). Falling back to SAPI.")
-        return False
 
 
 async def main() -> int:
     out_dir = Path(__file__).parent / "_audio"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    scenes = build_scene_list()
+    backend = BACKEND
+    if backend == "auto":
+        backend = await pick_backend_auto(out_dir)
 
-    use_sapi = USE_SAPI
-    if not use_sapi:
-        print(f"Probing Edge-TTS ({VOICE}, rate {RATE}) ...")
-        ok = await try_edge_first(scenes, out_dir)
-        use_sapi = not ok
+    print(f"Rendering {len(SCENES)} scenes with backend={backend} (Spark-TTS={GITEE_MODEL})", flush=True)
 
-    backend = f"Windows SAPI ({SAPI_VOICE})" if use_sapi else f"Edge-TTS ({VOICE})"
-    print(f"Rendering {len(scenes)} captions with {backend}")
+    if backend == "gitee":
+        mp3s = await render_all_gitee(SCENES, out_dir)
+        durations = [max(probe_duration(p), 4.0) for p in mp3s]
+    else:
+        durations = []
+        for scene in SCENES:
+            mp3 = await render_with_backend(scene, out_dir, backend)
+            dur = probe_duration(mp3)
+            if dur < 0:
+                dur = 4.0  # fallback estimate if ffprobe missing
+            durations.append(dur)
+            print(f"  scene {scene.idx:02d} ({scene.image:8s}) -> {mp3.name}  {dur:.2f}s")
 
-    # If Edge-TTS already wrote scene 1, only render scenes 2..N. If we are
-    # using SAPI, render *all* scenes (the Edge probe attempt may have left
-    # an unusable scene-1.mp3 on disk; overwrite it).
-    start_idx = 0 if use_sapi else 1
+    # Lay out the timeline. Each scene starts when the previous ends, plus
+    # a 0.4s breathing room between speaker beats. The build script will use
+    # 0.5s xfade overlap for visuals — captions stay aligned to audio.
+    BREATH = 0.4
+    starts: list[float] = []
+    cursor = 0.0
+    for d in durations:
+        starts.append(cursor)
+        cursor += d + BREATH
+    total = starts[-1] + durations[-1]
+    print(f"Total narrated runtime: {total:.1f}s ({total/60:.1f} min)")
 
-    for scene in scenes[start_idx:]:
-        mp3 = await render_one(scene, out_dir, use_sapi=use_sapi)
-        dur = probe_duration(mp3)
-        ok = "OK" if dur < 0 or dur <= scene.duration + 0.05 else "TIGHT"
-        suffix = f" ({dur:.2f}s vs {scene.duration:.2f}s window - {ok})" if dur > 0 else ""
-        print(f"  scene {scene.idx} -> {mp3.name}{suffix}")
-
-    srt = out_dir / "narration.srt"
-    write_srt(scenes, srt)
-    print(f"Wrote {srt.name}")
-
-    manifest = out_dir / "narration.txt"
-    write_manifest(scenes, manifest)
-    print(f"Wrote {manifest.name}")
-
+    write_srt(SCENES, starts, durations, out_dir / "narration.srt")
+    write_manifest(SCENES, starts, durations, out_dir / "narration.txt")
+    print(f"Wrote narration.srt and narration.txt with measured durations")
     return 0
 
 

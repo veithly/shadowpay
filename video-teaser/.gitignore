@@ -3,4 +3,8 @@ _tmp_narrated/
 _frames/
 _frames_narrated/
 _audio/
+_qc/
+__pycache__/
 shadowpay-teaser.mp4
+narration.srt
+narration.txt
