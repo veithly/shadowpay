@@ -64,6 +64,20 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
+## 24-second live-Sepolia teaser
+
+<p align="center">
+  <a href="assets/shadowpay-teaser.mp4">
+    <img src="assets/shadowpay-teaser.gif" alt="ShadowPay live Sepolia teaser — title card → demo wallet bar → Employer console → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub><b>The full <a href="assets/shadowpay-teaser.mp4">1920×1080 MP4 teaser</a></b> stitches the verified Sepolia walkthrough screenshots (<code>11-live-employer.png</code>, <code>12-live-employee.png</code>, <code>13-live-auditor.png</code>) into a 24-second crossfade with title and outro cards. Rebuild it any time with <code>bash video-teaser/build.sh</code> after dropping fresh shots into <code>assets/screenshots/</code>. For the full voiceover-ready script and recording setup, see <a href="docs/recording-script.md">docs/recording-script.md</a> and <a href="docs/recording-setup.md">docs/recording-setup.md</a>.</sub>
+</p>
+
+---
+
 ## Screens
 
 <table>
@@ -151,6 +165,12 @@ three views, all gated by FHE access control.
 ---
 
 ## Recording walkthrough
+
+> **Recording your own demo video?** A polished voiceover-ready script with
+> per-scene timings is in [`docs/recording-script.md`](docs/recording-script.md),
+> and the technical setup (OBS / QuickTime config, font, output size,
+> post-production) is in [`docs/recording-setup.md`](docs/recording-setup.md).
+> Both are already calibrated to the exact flow below.
 
 Reviewers can reproduce the entire flow in under three minutes from a fresh clone.
 The frontend ships with **built-in demo wallets** (Employer, Employee, Auditor) so there&rsquo;s no MetaMask
