@@ -63,13 +63,31 @@ Machine (FHEVM)**:
 
 ## 4. Demo videos
 
-Two completely different cuts ship in `assets/`. Each was rendered
-programmatically — no manual screen-recording, no After Effects.
+Three cuts ship in `assets/`. Each was rendered programmatically — no manual
+screen-recording, no After Effects.
 
-### 4a. Live Chromium recording with REAL Sepolia transactions (4 min 43 s)
+### 4a. Headline · 1:53 highlights cut with REAL Sepolia transactions
 
-The headline asset. Playwright drives the env-baked demo wallets through the
-**actual on-chain lifecycle** while Edge-TTS narrates each step:
+**The submission video.** A tight 1-min-53-s reel built from 7 cinematic
+clips of the live Chromium recording, re-narrated by Edge-TTS at +12% rate,
+mixed at -19 LUFS broadcast loudness, captioned with a transparent ivory
+halo so the page UI is never obscured.
+
+| Asset                                                                                    | Bytes |
+| ---------------------------------------------------------------------------------------- | ----- |
+| [`assets/shadowpay-walkthrough-en-2min.mp4`](assets/shadowpay-walkthrough-en-2min.mp4)   | 9 MB  |
+| [`assets/shadowpay-walkthrough-en-2min.gif`](assets/shadowpay-walkthrough-en-2min.gif)   | 1.3 MB|
+
+Source: [`video-teaser/build_short_cut.py`](video-teaser/build_short_cut.py).
+The clips are sliced out of the same 4:43 source recording as the deep dive,
+so all four real Sepolia transactions (table below) are still in this video.
+
+### 4b. Deep dive · 4:43 live Chromium recording (full 17-scene narrative)
+
+The same actions in full context — problem framing, FHE-vs-status-quo
+comparison, every page navigation, every demo-wallet role swap. Playwright
+drives the env-baked demo wallets through the **actual on-chain lifecycle**
+while Edge-TTS narrates each step:
 
 - **scene 6** — employer clicks *Fund 10000 USDT*, recorder waits on the real
   `approve + transfer` confirmation toast.
@@ -105,7 +123,7 @@ SHADOWPAY_LANG=en python video-teaser/build_walkthrough.py
 node web/scripts/check-recent-tx.mjs         # prints fresh hashes
 ```
 
-### 4b. 45-second product film (Hyperframes / GSAP)
+### 4c. 45-second product film (Hyperframes / GSAP)
 
 A high-density "what is this?" trailer for X/social embeds. Single HTML/GSAP
 composition rendered via headless Chrome + FFmpeg.
@@ -116,7 +134,7 @@ composition rendered via headless Chrome + FFmpeg.
 | [`assets/demo.gif`](assets/demo.gif)                 | 9.5 MB|
 | [`assets/demo-thumbnail.png`](assets/demo-thumbnail.png) | 365 KB|
 
-### 4c. 3.5-min Chinese narration (screenshot stills + Spark-TTS)
+### 4d. 3.5-min Chinese narration (screenshot stills + Spark-TTS)
 
 For ZH-language reviewers. Generated via Gitee AI's Spark-TTS-0.5B.
 

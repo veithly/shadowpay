@@ -6,6 +6,7 @@ _frames_narrated/
 _audio/
 _audio_*/
 _video_*/
+_short_*/
 _qc/
 __pycache__/
 shadowpay-teaser.mp4
