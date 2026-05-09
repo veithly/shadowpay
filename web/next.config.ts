@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
     "127.0.0.1:4013",
     "localhost:4013",
   ],
+  // Hide the Next.js dev-mode badge entirely so it never bleeds into the
+  // walkthrough recording. We still get full HMR — only the floating
+  // bottom-right pill is suppressed.
+  devIndicators: false,
 };
 
 export default nextConfig;

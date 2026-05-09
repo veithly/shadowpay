@@ -73,22 +73,22 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 </p>
 
 <p align="center">
-  <sub><b>The submission video.</b> <a href="assets/shadowpay-walkthrough-en-2min.mp4">1920×1080 highlights cut (1 min 53 s, 9 MB)</a> — every toast you see is a <b>real Sepolia confirmation</b>. Built by <a href="video-teaser/build_short_cut.py"><code>build_short_cut.py</code></a>: 7 clips sliced out of the 4:43 source recording, re-narrated by Edge-TTS at +12% rate, mixed at -19 LUFS broadcast loudness, captioned with a transparent ivory halo so nothing on the page is obstructed. Want the deep dive instead? See the <a href="#443-deep-dive--full-walkthrough">4:43 deep-dive</a> below.</sub>
+  <sub><b>The submission video.</b> <a href="assets/shadowpay-walkthrough-en-2min.mp4">1920×1080 highlights cut (2 min 11 s, 13 MB)</a> — every toast you see is a <b>real Sepolia confirmation</b> (hashes table below). Built by <a href="video-teaser/build_short_cut.py"><code>build_short_cut.py</code></a>: 7 clips sliced out of the 4:43 source recording, re-narrated by Edge-TTS at +12% rate, mixed at -19 LUFS broadcast loudness, captioned with a transparent ivory halo so nothing on the page is obstructed. Want the deep dive instead? See the <a href="#443-deep-dive--full-walkthrough">4:43 deep-dive</a> below.</sub>
 </p>
 
 ### Verify on Etherscan — every transaction is publicly indexed
 
 The recording captured the following real txs on May 9, 2026 (block range
-`10819816..10819827`). Click any hash to inspect on Sepolia Etherscan:
+`10821414..10821422`, ~108 seconds wall-clock). Click any hash to inspect on Sepolia Etherscan:
 
 | Scene | Wallet | Tx hash |
 | ----- | ------ | ------- |
-| Fund vault          | Employer | [`0xd07498…4d25`](https://sepolia.etherscan.io/tx/0xd07498c5f6007ade0b78fa5dcfcb41a2b46c727b86c805e1c0aaf8ed4e324d25) |
-| `requestClaim`      | Employee | [`0x4b68c8…c106`](https://sepolia.etherscan.io/tx/0x4b68c856767a494bbf57a91460dcc348ef57476e04083be1970408fbddc2c106) |
-| `finalizeClaim`     | Employee | [`0xb99673…a6dd`](https://sepolia.etherscan.io/tx/0xb996735d1e424f737d8d0991884e771c584c825475d0e9c1d7c0fc3b72d0a6dd) |
-| `unlockForAudit`    | Auditor  | [`0xb34149…e464`](https://sepolia.etherscan.io/tx/0xb3414954901d147d7437711cbfca153ca93b1c3077b5608f6b79421d92f5e464) |
+| Fund vault          | Employer | [`0xea6eda…7555`](https://sepolia.etherscan.io/tx/0xea6eda0bb2ef890258f3fe3fa5e778414b16f7753c6df3ac235f28f27a5e7555) |
+| `requestClaim`      | Employee | [`0x0105a4…2a91`](https://sepolia.etherscan.io/tx/0x0105a4c5771d1e8d046168ef87d47aa8f0d20dbc79ab18290791a491ab7d2a91) |
+| `finalizeClaim`     | Employee | [`0x6bbda8…ba0c`](https://sepolia.etherscan.io/tx/0x6bbda864ce672815528ba7162e2ac2babee06aaff1cf02e78025f219ae83ba0c) |
+| `unlockForAudit`    | Auditor  | [`0x144b7f…185d`](https://sepolia.etherscan.io/tx/0x144b7fb60c7d8768177bd9504e5fcf8edfce457433f7956bb7438fd162e9185d) |
 
-Run `node web/scripts/check-recent-tx.mjs` after any future re-recording to print the new hashes.
+Run `SCAN_BLOCKS=400 node web/scripts/check-recent-tx.mjs` after any future re-recording to print the new hashes.
 
 ---
 
@@ -101,7 +101,7 @@ Run `node web/scripts/check-recent-tx.mjs` after any future re-recording to prin
 </p>
 
 <p align="center">
-  <sub>For reviewers who want the full 17-scene narrative: <a href="assets/shadowpay-walkthrough-en.mp4">1920×1080 deep-dive MP4 (4 min 43 s, 28 MB)</a>. Same Sepolia transactions as the highlights cut, plus the problem framing, FHE-vs-status-quo comparison, every page navigation, and every demo-wallet role swap. Per-scene MP3s in <code>video-teaser/_audio_en/</code>, SRT in <code>narration.srt</code>, manifest in <code>narration.txt</code>. A <a href="assets/shadowpay-teaser-narrated.mp4">3.5-minute Chinese narration with screenshot stills</a> (Spark-TTS-0.5B via Gitee AI) is kept for ZH-language audiences, plus a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> for embeds that ignore audio.</sub>
+  <sub>For reviewers who want the full 17-scene narrative: <a href="assets/shadowpay-walkthrough-en.mp4">1920×1080 deep-dive MP4 (4 min 37 s, 30 MB)</a>. Same Sepolia transactions as the highlights cut, plus the problem framing, FHE-vs-status-quo comparison, every page navigation, and every demo-wallet role swap. The Next.js dev badge is hidden for the recording (<code>devIndicators: false</code>) so the chrome stays clean. Per-scene MP3s in <code>video-teaser/_audio_en/</code>, SRT in <code>narration.srt</code>, manifest in <code>narration.txt</code> — the same manifest the recorder honours, so subtitle timing is mathematically aligned to motion. A <a href="assets/shadowpay-teaser-narrated.mp4">3.5-minute Chinese narration with screenshot stills</a> (Spark-TTS-0.5B via Gitee AI) is kept for ZH-language audiences, plus a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> for embeds that ignore audio.</sub>
 </p>
 
 <details>

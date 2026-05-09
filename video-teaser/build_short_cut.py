@@ -86,6 +86,15 @@ class Clip:
     caption: str            # SRT caption (usually a shorter version)
 
 
+# Clip cuts are tuned so each "real Sepolia tx" scene captures the WHOLE
+# moment of action: a beat BEFORE the saffron click pulse fires (so the
+# viewer sees the button highlighted), the click, the wait, and the
+# success toast. Click times come from the recorder's per-scene work:
+#
+#   scene 6 (fund)    starts ~70.7s, click fires at ~72.4s, toast ~85s
+#   scene 8 (reveal)  starts ~109.8s, click ~112.5s, cleartext ~115s
+#   scene 10 (claim)  starts ~140.7s, click ~143.4s, toast ~177s
+#   scene 14 (unlock) starts ~205.2s, click ~206.4s, toast ~213s
 CLIPS: list[Clip] = [
     Clip(
         1, 0.0, 7.0,
@@ -98,27 +107,38 @@ CLIPS: list[Clip] = [
         "Salaries encrypted on-chain forever",
     ),
     Clip(
-        3, 76.0, 92.0,
+        # Start 1.5s BEFORE the Fund click so the saffron pulse around the
+        # button is visible in the cut.
+        3, 71.0, 91.0,
         "Step one. The employer funds the vault with ten thousand USDT. The amount is public, but the company commitment lands as an encrypted aggregate. That toast is a real Sepolia confirmation.",
         "Employer funds the vault — real Sepolia tx",
     ),
     Clip(
-        4, 117.0, 130.0,
+        # Start ~1s before the Reveal click; end after the cleartext renders.
+        4, 111.0, 128.0,
         "Step two. The employer clicks Reveal on the encrypted commitment. Zama's relayer signs a user-decryption — only the employer sees the cleartext.",
         "Reveal: only the employer can decrypt",
     ),
     Clip(
-        5, 144.0, 175.0,
+        # Start ~1s before the Claim click (catches the saffron pulse on the
+        # 'Claim now' button), end ~3s past the toast which lives in scene 11.
+        5, 142.0, 180.0,
         "Step three. The employee clicks Claim now. Three real on-chain transactions fire in sequence: requestClaim accrues under FHE, the KMS publicly decrypts the amount, and finalizeClaim transfers USDT. No JSON, no hashes, just one button.",
         "Employee claim: 3 real Sepolia txs, one button",
     ),
     Clip(
-        6, 207.0, 230.0,
+        # Start at the top of scene 14 (so the company-pick + Unlock
+        # click pulses both land in the cut), end after the unlockForAudit
+        # tx confirms (~src 232 — toast appears around src 230). Clip 6
+        # is the longest single-action clip on purpose: viewers need to
+        # SEE the period status flip from "Ready to unlock" to "Unlocked"
+        # for the auditor scene to mean anything.
+        6, 205.0, 233.0,
         "Step four. The auditor wallet. Once the audit delay elapses, the auditor unlocks a closed period. The KMS reveals the period total — and only the period total. No live payroll. No individual salaries. Compliance without surveillance.",
         "Auditor unlocks period totals only",
     ),
     Clip(
-        7, 270.0, 281.0,
+        7, 270.0, 279.0,
         "One ciphertext. Three views: employer, employee, auditor. All on Sepolia. All open source. ShadowPay.",
         "One ciphertext, three views — Sepolia, open source",
     ),
@@ -190,29 +210,126 @@ def concat_clips(paths: list[Path]) -> Path:
     return out
 
 
-async def render_narration() -> list[tuple[Clip, Path, float]]:
-    """Generate one MP3 per clip via Edge-TTS. Resumable: skip if MP3 is
-    already on disk and >1 KB. Returns (clip, mp3, duration) triples."""
-    out: list[tuple[Clip, Path, float]] = []
+async def render_narration() -> list[tuple[Clip, Path, float, list[tuple[float, float, str]]]]:
+    """Generate one MP3 per clip via Edge-TTS AND collect WordBoundary
+    events so the SRT can show the actual narration text in chunks of ~7
+    words instead of one static caption per clip.
+
+    Returns (clip, mp3, duration, [(start_s, end_s, phrase), ...]) tuples.
+    The phrase list is empty if the cached MP3 is reused (we re-render
+    when --force-narration is passed).
+    """
+    out: list[tuple[Clip, Path, float, list[tuple[float, float, str]]]] = []
     for clip in CLIPS:
         mp3 = TMP / f"narration-{clip.idx:02d}.mp3"
-        if not (mp3.exists() and mp3.stat().st_size > 1024):
-            communicate = edge_tts.Communicate(clip.narration, voice=EDGE_VOICE, rate=EDGE_RATE)
-            await communicate.save(str(mp3))
+        words_path = mp3.with_suffix(".words.txt")  # cache word boundaries
+
+        if not (mp3.exists() and mp3.stat().st_size > 1024 and words_path.exists()):
+            # boundary='WordBoundary' is required — Edge-TTS 6+ defaults to
+            # SentenceBoundary, which would give us only one timestamp per
+            # narration and ruin the per-phrase SRT.
+            communicate = edge_tts.Communicate(
+                clip.narration,
+                voice=EDGE_VOICE,
+                rate=EDGE_RATE,
+                boundary="WordBoundary",
+            )
+            words: list[tuple[float, float, str]] = []  # (offset_s, duration_s, text)
+            with open(mp3, "wb") as audio_f:
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        audio_f.write(chunk["data"])
+                    elif chunk["type"] == "WordBoundary":
+                        offset_s = chunk["offset"] / 10_000_000.0
+                        dur_s = chunk["duration"] / 10_000_000.0
+                        words.append((offset_s, dur_s, chunk["text"]))
+            words_path.write_text(
+                "\n".join(f"{o}\t{d}\t{t}" for o, d, t in words),
+                encoding="utf-8",
+            )
+        else:
+            words = []
+            for line in words_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                o, d, t = line.split("\t", 2)
+                words.append((float(o), float(d), t))
+
         dur = probe_duration(mp3)
-        print(f"  clip {clip.idx} narration -> {mp3.name}  {dur:5.2f}s", flush=True)
-        out.append((clip, mp3, dur))
+        print(f"  clip {clip.idx} narration -> {mp3.name}  {dur:5.2f}s  ({len(words)} word boundaries)", flush=True)
+        out.append((clip, mp3, dur, words))
     return out
 
 
-def build_audio_track(rows: list[tuple[Clip, Path, float]],
+def chunk_words(words: list[tuple[float, float, str]],
+                source_text: str,
+                target_words_per_phrase: int = 7,
+                min_phrase_seconds: float = 1.5) -> list[tuple[float, float, str]]:
+    """Group word boundaries into 5-9-word phrases that fit on one subtitle
+    line. The displayed phrase text is taken from the SOURCE narration so
+    punctuation and capitalisation are preserved (Edge-TTS WordBoundary
+    events strip punctuation). Sentence-final commas/periods/etc. force a
+    break. Returns (start_s, end_s, source_phrase) tuples."""
+    if not words:
+        return []
+
+    # Tokenise the source so each token corresponds to one Edge-TTS word.
+    # Edge-TTS emits one boundary event per *spoken* word, so pure-symbol
+    # tokens like '—' or '·' must be glued to the next word; otherwise the
+    # source list is longer than the boundary list and we'd lose the tail
+    # of every clip's narration.
+    raw_tokens = source_text.split()
+    source_tokens: list[str] = []
+    pending_prefix = ""
+    for tok in raw_tokens:
+        if not any(ch.isalnum() for ch in tok):
+            # pure-symbol token (em-dash, mid-dot, …); attach to the next word
+            pending_prefix += tok + " "
+            continue
+        source_tokens.append(pending_prefix + tok)
+        pending_prefix = ""
+    if pending_prefix:
+        # trailing punctuation token: glue to the last word
+        source_tokens[-1] += " " + pending_prefix.strip()
+
+    if len(source_tokens) != len(words):
+        # Last-resort fallback: if counts still disagree (e.g. an abbreviation
+        # split differently or an unexpected hyphenation), trim to the shorter.
+        n = min(len(source_tokens), len(words))
+        source_tokens = source_tokens[:n]
+        words = words[:n]
+
+    phrases: list[tuple[float, float, str]] = []
+    buf_idxs: list[int] = []
+    for i, src in enumerate(source_tokens):
+        buf_idxs.append(i)
+        sentence_break = src.endswith((".", "!", "?", ":", ";"))
+        soft_break = src.endswith((",", "—"))
+        long_enough = len(buf_idxs) >= target_words_per_phrase
+        if sentence_break or (soft_break and len(buf_idxs) >= 4) or long_enough:
+            start = words[buf_idxs[0]][0]
+            end = words[buf_idxs[-1]][0] + words[buf_idxs[-1]][1]
+            text = " ".join(source_tokens[j] for j in buf_idxs)
+            if end - start < min_phrase_seconds:
+                end = start + min_phrase_seconds
+            phrases.append((start, end, text))
+            buf_idxs = []
+    if buf_idxs:
+        start = words[buf_idxs[0]][0]
+        end = words[buf_idxs[-1]][0] + words[buf_idxs[-1]][1]
+        text = " ".join(source_tokens[j] for j in buf_idxs)
+        phrases.append((start, end, text))
+    return phrases
+
+
+def build_audio_track(rows: list[tuple[Clip, Path, float, list[tuple[float, float, str]]]],
                       clip_paths: list[Path],
                       total_duration: float) -> Path:
     """Place each narration MP3 at its clip's start offset on the timeline.
     Uses amix with normalize=0 (clips never overlap) plus dynaudnorm so
     silent gaps don't drag perceived loudness through the floor."""
     inputs: list[str] = []
-    for _, mp3, _ in rows:
+    for _, mp3, _, _ in rows:
         inputs += ["-i", str(mp3)]
 
     # cumulative start offset of each clip on the OUTPUT timeline
@@ -224,7 +341,7 @@ def build_audio_track(rows: list[tuple[Clip, Path, float]],
 
     parts: list[str] = []
     labels: list[str] = []
-    for i, ((_, _, _), off) in enumerate(zip(rows, offsets)):
+    for i, off in enumerate(offsets):
         delay_ms = int(round(off * 1000))
         parts.append(f"[{i}:a]adelay={delay_ms}|{delay_ms}[a{i}]")
         labels.append(f"[a{i}]")
@@ -247,21 +364,35 @@ def build_audio_track(rows: list[tuple[Clip, Path, float]],
     return out
 
 
-def write_srt(rows: list[tuple[Clip, Path, float]],
+def write_srt(rows: list[tuple[Clip, Path, float, list[tuple[float, float, str]]]],
               clip_paths: list[Path]) -> Path:
-    """One SRT cue per clip, spanning the clip's full window. The narration
-    rate is +12% so most narrations finish a beat before the clip ends —
-    the caption persists for the remainder, which keeps it on-screen long
-    enough to read on a small phone."""
+    """Build a TRANSCRIPT-style SRT: one cue per phrase (5-9 words), aligned
+    to the actual word-boundary timestamps from Edge-TTS. The phrase windows
+    are shifted by the clip's offset on the output timeline so the SRT
+    stays in sync with the muxed audio.
+
+    If a clip has no word boundaries (cached from before this feature
+    landed), fall back to the static caption stretched across the clip."""
     srt = TMP / "narration.srt"
-    cur = 0.0
     lines: list[str] = []
-    for i, ((clip, _mp3, _dur), p) in enumerate(zip(rows, clip_paths), start=1):
+    cue_idx = 0
+    cur_offset = 0.0
+    for (clip, _mp3, _nar_dur, words), p in zip(rows, clip_paths):
         clip_dur = probe_duration(p)
-        start = cur
-        end = cur + clip_dur
-        lines.append(f"{i}\n{srt_ts(start)} --> {srt_ts(end)}\n{clip.caption}\n")
-        cur = end
+        if words:
+            phrases = chunk_words(words, clip.narration)
+            for ph_start, ph_end, text in phrases:
+                cue_idx += 1
+                # clamp the phrase end so it never exceeds the clip window
+                t_start = cur_offset + ph_start
+                t_end = cur_offset + min(ph_end, clip_dur)
+                lines.append(f"{cue_idx}\n{srt_ts(t_start)} --> {srt_ts(t_end)}\n{text}\n")
+        else:
+            cue_idx += 1
+            t_start = cur_offset
+            t_end = cur_offset + clip_dur
+            lines.append(f"{cue_idx}\n{srt_ts(t_start)} --> {srt_ts(t_end)}\n{clip.caption}\n")
+        cur_offset += clip_dur
     srt.write_text("\n".join(lines), encoding="utf-8")
     return srt
 
@@ -330,7 +461,7 @@ async def main_async() -> int:
 
     print("2) Rendering Edge-TTS narration", flush=True)
     rows = await render_narration()
-    nar_dur = sum(d for _, _, d in rows)
+    nar_dur = sum(d for _, _, d, _ in rows)
     print(f"   narration total {nar_dur:.1f}s\n", flush=True)
 
     print("3) Concatenating clips", flush=True)

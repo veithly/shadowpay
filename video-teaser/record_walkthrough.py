@@ -94,6 +94,117 @@ def smooth_scroll(page: Page, total_pixels: int, ms: int) -> None:
     )
 
 
+# Self-contained click visualiser. Runs in a single page.evaluate per
+# click — installs the styles on first call, then drops the ring/cursor/
+# ripple overlays. Works around Next.js dev-mode wiping window helpers
+# between the init script and the first click.
+_CLICKFX_INVOKE = r"""
+([x, y, rect]) => {
+  console.log('[__sp_clickfx]', x, y,
+              rect ? rect.width + 'x' + rect.height + '@' + rect.x + ',' + rect.y : 'no-rect');
+  if (!document.getElementById('__sp_clickfx_style')) {
+    const css = `
+      .__sp-ring {
+        position: fixed;
+        left: 0; top: 0;
+        border: 4px solid #E8A317;
+        border-radius: 16px;
+        pointer-events: none;
+        z-index: 99998;
+        box-shadow:
+          0 0 0 0 rgba(232,163,23,0.95),
+          0 0 32px 8px rgba(232,163,23,0.45);
+        animation: __sp-ring 1300ms ease-out 1 forwards;
+      }
+      @keyframes __sp-ring {
+        0%   { box-shadow: 0 0 0 0 rgba(232,163,23,0.95),
+                            0 0 32px 8px rgba(232,163,23,0.45);
+               opacity: 1.0; }
+        35%  { box-shadow: 0 0 0 8px rgba(232,163,23,0.85),
+                            0 0 40px 12px rgba(232,163,23,0.55);
+               opacity: 1.0; }
+        80%  { box-shadow: 0 0 0 24px rgba(232,163,23,0),
+                            0 0 32px 8px rgba(232,163,23,0);
+               opacity: 0.7; }
+        100% { box-shadow: 0 0 0 32px rgba(232,163,23,0),
+                            0 0 32px 8px rgba(232,163,23,0);
+               opacity: 0; }
+      }
+      .__sp-ripple {
+        position: fixed;
+        left: 0; top: 0;
+        width: 56px; height: 56px;
+        margin-left: -28px;
+        margin-top: -28px;
+        border-radius: 9999px;
+        background: radial-gradient(circle,
+          rgba(232,163,23,0.85) 0%,
+          rgba(232,163,23,0.40) 45%,
+          rgba(232,163,23,0) 75%);
+        pointer-events: none;
+        z-index: 99999;
+        animation: __sp-ripple 1100ms ease-out 1 forwards;
+      }
+      @keyframes __sp-ripple {
+        0%   { opacity: 1;    transform: scale(0.3); }
+        35%  { opacity: 0.85; transform: scale(1.4); }
+        100% { opacity: 0;    transform: scale(4.4); }
+      }
+      .__sp-cursor {
+        position: fixed;
+        left: 0; top: 0;
+        width: 28px; height: 28px;
+        margin-left: -14px;
+        margin-top: -14px;
+        border-radius: 9999px;
+        background: rgba(232,163,23,1.0);
+        border: 3px solid #FFFFFF;
+        box-shadow: 0 4px 18px rgba(26,22,17,0.55);
+        pointer-events: none;
+        z-index: 100000;
+        animation: __sp-cursor 1100ms ease-out 1 forwards;
+      }
+      @keyframes __sp-cursor {
+        0%   { opacity: 0; transform: scale(0.4); }
+        25%  { opacity: 1; transform: scale(1.15); }
+        60%  { opacity: 1; transform: scale(0.95); }
+        100% { opacity: 0; transform: scale(0.7); }
+      }
+    `;
+    const style = document.createElement('style');
+    style.id = '__sp_clickfx_style';
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+
+  if (rect && rect.width > 0 && rect.height > 0) {
+    const ring = document.createElement('div');
+    ring.className = '__sp-ring';
+    ring.style.left   = (rect.x - 6) + 'px';
+    ring.style.top    = (rect.y - 6) + 'px';
+    ring.style.width  = (rect.width  + 12) + 'px';
+    ring.style.height = (rect.height + 12) + 'px';
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), 1350);
+  }
+
+  const c = document.createElement('div');
+  c.className = '__sp-cursor';
+  c.style.left = x + 'px';
+  c.style.top  = y + 'px';
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1150);
+
+  const r = document.createElement('div');
+  r.className = '__sp-ripple';
+  r.style.left = x + 'px';
+  r.style.top  = y + 'px';
+  document.body.appendChild(r);
+  setTimeout(() => r.remove(), 1150);
+}
+"""
+
+
 def hover_safely(page: Page, selector: str, timeout_ms: int = 3000) -> bool:
     """Best-effort hover; doesn't blow up the recording if a UI element
     isn't visible yet (some demo wallets may not have data). Returns
@@ -107,11 +218,67 @@ def hover_safely(page: Page, selector: str, timeout_ms: int = 3000) -> bool:
         return False
 
 
+def _click_log(selector: str, fired: bool, box: dict | None = None) -> None:
+    short = selector if len(selector) < 60 else selector[:57] + "..."
+    if fired:
+        print(f"    [click] {short} -> rect={box}", flush=True)
+    else:
+        print(f"    [click] {short} -> SKIPPED (not visible)", flush=True)
+
+
 def click_safely(page: Page, selector: str, timeout_ms: int = 3000) -> bool:
+    """Click `selector` and visually announce the click in the recording
+    using the saffron pulse + ring overlay injected by add_init_script.
+
+    The pulse runs for ~1.1s, so we add a 650ms pause after issuing the
+    click event — the click itself races the animation otherwise (the
+    page may navigate before the ripple has a chance to render).
+
+    CRITICAL: we MUST call scroll_into_view_if_needed() BEFORE measuring
+    the bounding box. Playwright's loc.click() does its own scrollInto
+    ViewIfNeeded right before the actual click — without our explicit
+    scroll first, the box we capture is from the PRE-scroll coords, the
+    fixed-position ring lands at those stale coords, then click() scrolls
+    the button to a different y, and the ring ends up in empty whitespace
+    below the now-shifted button (this is the bug that hid the Unlock
+    ring in every prior recording)."""
     try:
         loc = page.locator(selector).first
         loc.wait_for(state="visible", timeout=timeout_ms)
+        # Pin the element to its final on-screen position BEFORE we read
+        # its bounding box, so the ring overlay coordinates match where
+        # the click actually lands. scroll_into_view_if_needed is a no-op
+        # if the element is already fully visible, so this is safe to
+        # call unconditionally.
+        try:
+            loc.scroll_into_view_if_needed(timeout=1500)
+            # Allow one frame for the scroll to settle before measuring.
+            page.wait_for_timeout(120)
+        except Exception:
+            pass
+        # Drop a saffron RING overlay around the button + a cursor dot +
+        # a ripple at the click point. Done as inline page.evaluate
+        # (instead of a context init script) because Next.js dev mode +
+        # Fast Refresh has been observed to wipe window-attached helpers
+        # between the initial install and the first click, so we just
+        # ship the install + invoke in the same shot.
+        try:
+            box = loc.bounding_box()
+            _click_log(selector, fired=bool(box), box=box)
+            if box:
+                cx = box["x"] + box["width"] / 2
+                cy = box["y"] + box["height"] / 2
+                page.evaluate(_CLICKFX_INVOKE, [cx, cy, box])
+                # Give the ring 350ms to render visibly before the click
+                # (the page may navigate immediately after the click event).
+                page.wait_for_timeout(350)
+        except Exception as _exc:
+            print(f"    [click] visualizer error: {_exc}", flush=True)
         loc.click()
+        # Let the ripple + cursor dot finish (~900ms in) before the next
+        # handler step. We previously used 150ms which was too short for
+        # the ring to land in any captured frame.
+        page.wait_for_timeout(450)
         return True
     except Exception:
         return False
@@ -265,9 +432,11 @@ def scene_employer_create(page: Page, dur: float) -> None:
     b.step(lambda ms: pick_role(page, "employer"), max_ms=4000)
     b.step(lambda ms: close_demo_bar(page), max_ms=600)
     b.step(lambda ms: go(page, "/employer"), max_ms=2500)
-    # Pick the demo tenant explicitly. Its sidebar entry is a button whose
-    # accessible text contains the company name.
-    b.step(lambda ms: click_safely(page, 'button:has-text("Zama Demo Corp")', timeout_ms=ms), max_ms=2000)
+    # Give the companies sidebar a moment to render before we try to
+    # pick the demo tenant — the RPC fetch for tenants can take a few
+    # hundred ms after the navigation commit.
+    b.settle(900)
+    b.step(lambda ms: click_safely(page, 'button:has-text("Zama Demo Corp")', timeout_ms=max(ms, 4000)), max_ms=4000)
     b.settle(700)
     b.step(lambda ms: hover_safely(page, 'button:has-text("New company")', timeout_ms=ms), max_ms=1500)
     b.tail()
@@ -420,7 +589,11 @@ def scene_auditor_overview(page: Page, dur: float) -> None:
     b = Budget(page, dur)
     b.step(lambda ms: go(page, "/auditor"), max_ms=2500)
     b.step(lambda ms: smooth_scroll(page, 400, ms=min(ms, 1800)), max_ms=2200)
-    b.step(lambda ms: hover_safely(page, 'text=Assigned companies', timeout_ms=ms), max_ms=1500)
+    # Just hold the scroll position. Hovering on "Assigned companies"
+    # (which lives near the top of the page) used to scroll the page
+    # back up via Playwright's auto scroll-into-view, which left scene
+    # 14's table half-loaded and the click visualizer racing the layout.
+    # We let the next scene own the company-pick / Unlock click instead.
     b.tail()
 
 
@@ -429,12 +602,27 @@ def scene_auditor_unlock(page: Page, dur: float) -> None:
     (PayrollVault.unlockForAudit) on the topmost 'Ready to unlock' period.
     Waits for the 'Period N unlocked' toast."""
     b = Budget(page, dur)
-    b.step(lambda ms: smooth_scroll(page, 200, ms=min(ms, 1000)), max_ms=1200)
+    # Make sure the auditor's "Zama Demo Corp" tile is selected so the
+    # period table renders. /auditor doesn't always auto-select the
+    # first delegated tenant on a cold load — without this click the
+    # table never appears and the click_safely below would just sit on
+    # wait_for_visible for the Unlock button, then race the layout
+    # change once the table finally pops in (which is exactly the bug
+    # that hid the Unlock ring in every prior recording).
+    b.step(lambda ms: click_safely(page, 'button:has-text("Zama Demo Corp")',
+                                    timeout_ms=max(ms, 2500)), max_ms=2500)
+    # Give the period table its RPC budget to load AND let the page
+    # settle on its final scroll position. Without this the wait_for
+    # below would be the first thing that triggers a layout pass and
+    # the saffron ring would land at a stale y.
+    b.settle(900)
     # First active "Unlock" button. AlreadyUnlocked rows render a pill
     # ("Unlocked"), not a button, so the first <button>Unlock</button>
-    # match is always the topmost ready-to-unlock period.
-    if not click_safely(page, 'button:text-is("Unlock")', timeout_ms=3000):
-        click_safely(page, 'button:has-text("Unlock")', timeout_ms=2000)
+    # match is always the topmost ready-to-unlock period. We use
+    # has-text directly (text-is was eating a 3s timeout because Playwright
+    # treats "Unlock" exact matches more strictly than expected on this
+    # page).
+    click_safely(page, 'button:has-text("Unlock")', timeout_ms=3000)
     print("    clicked Unlock on first period")
     try:
         page.locator('text=/Period \\d+ unlocked/i').first.wait_for(
@@ -528,8 +716,164 @@ def main() -> int:
             record_video_size={"width": W, "height": H},
             ignore_https_errors=True,
         )
+        # Inject a tiny CSS+JS overlay that makes every Playwright click
+        # visually obvious in the recording: a saffron pulse on the target
+        # element 200 ms before the click, plus a 600 ms expanding ring at
+        # the click coordinates. Without this the recorder fires invisible
+        # clicks and the viewer can't tell what triggered each transition.
+        # The script runs at every navigation (init script), so it survives
+        # role-swap reloads.
+        context.add_init_script("""
+        (() => {
+          if (window.__shadowpay_clickfx_installed) return;
+          window.__shadowpay_clickfx_installed = true;
+
+          const css = `
+            /* Saffron ring OVERLAY — a fixed-position rectangle that
+               traces the button's bounding box. We use an overlay div
+               (instead of a pseudo-element on the button itself) because
+               many of our card/list containers use overflow:hidden and
+               would clip a class-based ring. The overlay floats above
+               everything, so it's always visible. */
+            .__sp-ring {
+              position: fixed;
+              left: 0; top: 0;
+              border: 4px solid #E8A317;
+              border-radius: 16px;
+              pointer-events: none;
+              z-index: 99998;
+              box-shadow:
+                0 0 0 0 rgba(232,163,23,0.95),
+                0 0 28px 6px rgba(232,163,23,0.35);
+              animation: __sp-ring 1300ms ease-out 1 forwards;
+            }
+            @keyframes __sp-ring {
+              0%   { box-shadow: 0 0 0 0 rgba(232,163,23,0.95),
+                                  0 0 28px 6px rgba(232,163,23,0.35);
+                     opacity: 1.0; }
+              35%  { box-shadow: 0 0 0 6px rgba(232,163,23,0.85),
+                                  0 0 36px 10px rgba(232,163,23,0.45);
+                     opacity: 1.0; }
+              80%  { box-shadow: 0 0 0 22px rgba(232,163,23,0),
+                                  0 0 28px 6px rgba(232,163,23,0);
+                     opacity: 0.7; }
+              100% { box-shadow: 0 0 0 28px rgba(232,163,23,0),
+                                  0 0 28px 6px rgba(232,163,23,0);
+                     opacity: 0; }
+            }
+
+            /* Big saffron ripple at the click point. Larger + brighter so
+               it survives a 30 fps video capture even at small button
+               sizes. */
+            .__sp-ripple {
+              position: fixed;
+              left: 0; top: 0;
+              width: 48px; height: 48px;
+              margin-left: -24px;
+              margin-top: -24px;
+              border-radius: 9999px;
+              background: radial-gradient(circle,
+                rgba(232,163,23,0.85) 0%,
+                rgba(232,163,23,0.35) 45%,
+                rgba(232,163,23,0) 75%);
+              pointer-events: none;
+              z-index: 99999;
+              transform: translate(0,0) scale(0.3);
+              animation: __sp-ripple 1100ms ease-out 1 forwards;
+            }
+            @keyframes __sp-ripple {
+              0%   { opacity: 1;    transform: translate(0,0) scale(0.3); }
+              35%  { opacity: 0.85; transform: translate(0,0) scale(1.4); }
+              100% { opacity: 0;    transform: translate(0,0) scale(4.2); }
+            }
+
+            /* A solid cursor dot that briefly anchors the eye to the
+               click target. Snaps in, holds, fades. */
+            .__sp-cursor {
+              position: fixed;
+              left: 0; top: 0;
+              width: 26px; height: 26px;
+              margin-left: -13px;
+              margin-top: -13px;
+              border-radius: 9999px;
+              background: rgba(232,163,23,1.0);
+              border: 3px solid #FFFFFF;
+              box-shadow: 0 4px 18px rgba(26,22,17,0.45);
+              pointer-events: none;
+              z-index: 100000;
+              animation: __sp-cursor 1100ms ease-out 1 forwards;
+            }
+            @keyframes __sp-cursor {
+              0%   { opacity: 0; transform: scale(0.4); }
+              25%  { opacity: 1; transform: scale(1.10); }
+              60%  { opacity: 1; transform: scale(0.92); }
+              100% { opacity: 0; transform: scale(0.7); }
+            }
+          `;
+          const style = document.createElement('style');
+          style.textContent = css;
+          (document.head || document.documentElement).appendChild(style);
+
+          // Public API the Playwright driver calls right BEFORE issuing
+          // the actual click. We don't auto-decorate every native click
+          // event because the page itself dispatches lots of clicks during
+          // navigation (toast dismissals, focus rings, etc.) and it would
+          // create noise.
+          // Public API the Playwright driver calls right BEFORE issuing
+          // the actual click. Accepts the click coords and an OPTIONAL
+          // bounding-box rect ({x,y,width,height}) for the ring overlay.
+          // We don't auto-decorate native click events because the page
+          // dispatches lots of clicks during navigation (toast dismissals,
+          // focus rings, etc.) which would create noise.
+          window.__sp_clickfx = function(x, y, rect) {
+            try {
+              console.log('[__sp_clickfx]', x, y, rect ? `${rect.width}x${rect.height}@${rect.x},${rect.y}` : 'no rect');
+              // Saffron ring around the target's bounding box. Floated
+              // above everything so card overflow:hidden can't clip it.
+              if (rect && rect.width > 0 && rect.height > 0) {
+                const ring = document.createElement('div');
+                ring.className = '__sp-ring';
+                ring.style.left   = (rect.x - 6) + 'px';
+                ring.style.top    = (rect.y - 6) + 'px';
+                ring.style.width  = (rect.width  + 12) + 'px';
+                ring.style.height = (rect.height + 12) + 'px';
+                document.body.appendChild(ring);
+                setTimeout(() => ring.remove(), 1350);
+              }
+              // Cursor dot — appears with the ring so the viewer's eye
+              // locks on the target.
+              const c = document.createElement('div');
+              c.className = '__sp-cursor';
+              c.style.left = x + 'px';
+              c.style.top  = y + 'px';
+              document.body.appendChild(c);
+              setTimeout(() => c.remove(), 1150);
+
+              // Ripple at the click point — survives 30 fps capture.
+              const r = document.createElement('div');
+              r.className = '__sp-ripple';
+              r.style.left = x + 'px';
+              r.style.top  = y + 'px';
+              document.body.appendChild(r);
+              setTimeout(() => r.remove(), 1150);
+            } catch (e) { /* never throw into the recorder */ }
+          };
+        })();
+        """)
+
         page = context.new_page()
-        page.set_default_timeout(7000)
+        # 12s default timeout — generous enough for a slow Next.js
+        # compile burst, short enough that a missing selector doesn't
+        # kill scene budget (the Budget class will still cap the wait).
+        page.set_default_timeout(12000)
+        # Forward browser console to stdout so we can verify the click
+        # visualizer is actually being invoked (it has been silently
+        # failing in past iterations because of selector quirks).
+        def _on_console(msg) -> None:
+            text = msg.text or ""
+            if "__sp_clickfx" in text:
+                print(f"    [console] {text}", flush=True)
+        page.on("console", _on_console)
 
         for scene, handler in zip(scenes, HANDLERS):
             t0 = time.time()

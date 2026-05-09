@@ -15,7 +15,7 @@ const ROOT = join(__dirname, "..", "..");
 const WEB_ENV_LOCAL = join(ROOT, "web", ".env.local");
 
 const RPC_URL = process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com";
-const SCAN_BLOCKS = 60n;  // ~12 minutes of Sepolia history
+const SCAN_BLOCKS = BigInt(process.env.SCAN_BLOCKS || "240");  // ~48 min default
 
 async function readEnvFile(path) {
   const raw = await fs.readFile(path, "utf-8");
