@@ -1,0 +1,12 @@
+{
+  "name": "shadowpay-tooling",
+  "private": true,
+  "description": "Repo-root tooling: Playwright for video recording, etc. The actual dApp lives in /web and the contracts in /contracts.",
+  "scripts": {
+    "record:en": "SHADOWPAY_LANG=en python video-teaser/record_walkthrough.py",
+    "record:zh": "SHADOWPAY_LANG=zh python video-teaser/record_walkthrough.py"
+  },
+  "devDependencies": {
+    "playwright": "^1.59.1"
+  }
+}

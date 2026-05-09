@@ -1,8 +1,11 @@
 _tmp/
 _tmp_narrated/
+_tmp_walkthrough_*/
 _frames/
 _frames_narrated/
 _audio/
+_audio_*/
+_video_*/
 _qc/
 __pycache__/
 shadowpay-teaser.mp4

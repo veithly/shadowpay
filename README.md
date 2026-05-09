@@ -64,39 +64,48 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
-## 3.5-minute narrated walkthrough · live Sepolia · 中文配音
+## 3.5-minute live walkthrough · real Chromium recording · English narration
 
 <p align="center">
-  <a href="assets/shadowpay-teaser-narrated.mp4">
-    <img src="assets/shadowpay-teaser-narrated.gif" alt="ShadowPay narrated walkthrough — 17 scenes covering the full Sepolia flow: title → problem framing → FHE solution → demo wallet bar → Employer create/fund/stream/reveal → Employee claim → Auditor unlock → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT'" width="100%" />
+  <a href="assets/shadowpay-walkthrough-en.mp4">
+    <img src="assets/shadowpay-walkthrough-en.gif" alt="ShadowPay live walkthrough — actual Chromium recording driven by Playwright against the local Next.js dev server, narrated in English (Edge-TTS Guy Neural). 17 scenes: landing hero → problem framing → FHE solution → demo wallet bar pop-out → Employer create/fund/stream/reveal → Employee claim → Auditor unlock period → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT' on Sepolia." width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>Full <a href="assets/shadowpay-teaser-narrated.mp4">1920×1080 narrated MP4 (3 min 30 s, 17 scenes, 6.5 MB)</a> with Chinese subtitles burned in and a Spark-TTS-0.5B voiceover (Gitee AI, async API, ~95 s/scene queue-time, 4-way parallel render, fully resumable). Per-scene MP3s in <code>video-teaser/_audio/</code>; SRT captions in <code>video-teaser/_audio/narration.srt</code>; manifest in <code>video-teaser/_audio/narration.txt</code>. The full voiceover-ready human-recording script is in <a href="docs/recording-script.md">docs/recording-script.md</a>; OBS/QuickTime setup in <a href="docs/recording-setup.md">docs/recording-setup.md</a>; a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> is kept for embedding contexts that ignore audio.</sub>
+  <sub>Full <a href="assets/shadowpay-walkthrough-en.mp4">1920×1080 walkthrough MP4 (3 min 39 s, 23 MB)</a> — <b>actual Chromium screen recording</b> driven by Playwright against the live Next.js app, narrated in English by Edge-TTS (en-US-GuyNeural). Every page navigation, hover, and demo-wallet role swap is a real interaction; the only thing the recorder doesn't fire is the on-chain signature itself. Per-scene MP3s in <code>video-teaser/_audio_en/</code>, SRT in <code>narration.srt</code>, manifest in <code>narration.txt</code>. A <a href="assets/shadowpay-teaser-narrated.mp4">3.5-minute Chinese narration with screenshot stills</a> (Spark-TTS-0.5B via Gitee AI) is also kept for ZH-language audiences, plus a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> for embeddings that ignore audio.</sub>
 </p>
 
 <details>
-  <summary><sub><b>Rebuild from scratch</b> (≈10 min: ~9 min Spark-TTS render + ~2 min stitch)</sub></summary>
+  <summary><sub><b>Rebuild from scratch</b> (≈10 min — ~2 min Edge-TTS · ~4 min recording · ~3 min stitch)</sub></summary>
 
 ```bash
-# 1. Generate 17 per-scene narration MP3s + SRT/manifest via Spark-TTS-0.5B.
-#    Resumable: re-run after a network hiccup; cached scenes are skipped.
-#    Backend chain: gitee (default) → edge → sapi (override with SHADOWPAY_TTS=)
-GITEE_AI_API_KEY=<your-key> python video-teaser/narrate.py
+# 0. Start the Next.js dev server (it must stay up for the Playwright recorder)
+cd web && npx next dev -p 4013 &
 
-# 2. Stitch screenshots + per-scene audio + subtitles → assets/shadowpay-teaser-narrated.mp4
-#    Reads scene durations from narration.txt so any script edit is picked up.
+# 1. Generate 17 per-scene MP3s + SRT/manifest in the chosen language
+#    Default backends: zh→Spark-TTS-0.5B (Gitee AI), en→Edge-TTS Guy Neural
+#    Override with SHADOWPAY_TTS={gitee,edge,sapi,auto}
+SHADOWPAY_LANG=en python video-teaser/narrate.py
+
+# 2. Drive a real Chromium session against http://localhost:4013 and record
+#    all 17 scenes to a single .webm. Each handler respects its scene budget.
+SHADOWPAY_LANG=en python video-teaser/record_walkthrough.py
+
+# 3. Transcode .webm → 1080p MP4, mix per-scene narration with adelay,
+#    burn subtitles, and produce a 16-second GIF preview.
+SHADOWPAY_LANG=en python video-teaser/build_walkthrough.py
+
+# (optional) For the screenshot-based ZH cut instead of a live recording:
+SHADOWPAY_LANG=zh python video-teaser/narrate.py
 python video-teaser/build_narrated.py
-
-# 3. (optional) Rebuild the silent 21s cut → assets/shadowpay-teaser.mp4
-bash video-teaser/build.sh
 ```
 
-Edit `SCENES` in `video-teaser/narrate.py` to change the script (each scene
-has `image`, `caption`, `narration`); rerun the two Python scripts above.
-The pipeline is deterministic and resumable — same input, same output, no
-need to re-render scenes that haven't changed.
+Edit `SCENES_EN` / `SCENES_ZH` in `video-teaser/narrate.py` to change the
+script and `HANDLERS` in `video-teaser/record_walkthrough.py` to change the
+on-page choreography. The pipeline is deterministic and resumable — narration
+caches per-scene MP3s on disk, the recorder honours the manifest's exact
+scene durations, and the build mixer reads offsets from the same manifest.
 
 </details>
 

@@ -57,11 +57,11 @@ SAPI_VOICE = "Microsoft David Desktop"
 SAPI_RATE = 3
 
 # Override which backend to use:
-#   gitee  → Spark-TTS via Gitee AI (default; Chinese)
-#   edge   → Edge-TTS (English)
-#   sapi   → Windows SAPI (English placeholder)
+#   gitee  → Spark-TTS via Gitee AI (Chinese-only — best quality for ZH)
+#   edge   → Edge-TTS (en-US-GuyNeural — best quality for EN)
+#   sapi   → Windows SAPI (English placeholder, offline)
 #   auto   → Try gitee → edge → sapi in order
-BACKEND = os.environ.get("SHADOWPAY_TTS", "gitee").lower()
+# If unset, the default depends on the language: zh→gitee, en→edge.
 
 
 # ────────────────────── SCRIPT (17 SCENES, ZH-CN) ──────────────────────
@@ -73,10 +73,12 @@ class Scene:
     caption: str            # short on-screen subtitle (ASS)
     narration: str          # what the TTS reads aloud
 
-# Logical image labels — build_narrated.sh maps these to actual screenshot
-# files. Reusing the same image across multiple scenes is fine; the spoken
-# narration carries the story.
-SCENES: list[Scene] = [
+# Choose script language via SHADOWPAY_LANG env var. The build_narrated.py
+# pipeline reads narration.txt and is language-agnostic.
+LANG = os.environ.get("SHADOWPAY_LANG", "zh").lower()
+
+# Chinese script — paired with Spark-TTS-0.5B (Gitee AI).
+SCENES_ZH: list[Scene] = [
     Scene( 1, "title",
         "ShadowPay · 基于 Zama FHEVM 的隐私工资协议",
         "你好，我是 ShadowPay。一个基于 Zama 全同态加密虚拟机的链上隐私工资发放协议。"
@@ -150,6 +152,100 @@ SCENES: list[Scene] = [
         "代码、文档、视频已全部开源，欢迎查看仓库。"
         "本项目参与 OpenBuild 与 Zama 5000 cUSDT 比赛。谢谢观看。"),
 ]
+
+# English script — paired with Edge-TTS (en-US-GuyNeural). Same beat sheet
+# as the Chinese version but rewritten for flow in English; subtitle lines
+# are kept short so they fit the burned-in chip without wrapping.
+SCENES_EN: list[Scene] = [
+    Scene( 1, "title",
+        "ShadowPay — Confidential payroll on Zama FHEVM",
+        "Hi, I'm ShadowPay — a confidential payroll protocol built on Zama's "
+        "fully homomorphic EVM. Pay your team in fully encrypted USDT on Ethereum, "
+        "and still let tax auditors verify the totals."),
+    Scene( 2, "hero",
+        "The trade-off everyone hates",
+        "Before ShadowPay, on-chain payroll forced an ugly trade-off. "
+        "Public streaming protocols like Sablier and LlamaPay leak every salary forever. "
+        "Centralised services like Deel and Toku custody the entire payroll database. "
+        "Neither is good enough."),
+    Scene( 3, "hero",
+        "ShadowPay's answer: encrypted on-chain",
+        "ShadowPay solves it with Zama's fully homomorphic EVM. "
+        "Every salary is stored as an encrypted euint64 on-chain. "
+        "Coworkers, competitors, MEV bots — they all see ciphertext. "
+        "Accruals are computed under encryption and never decrypted on the wire."),
+    Scene( 4, "demo_bar",
+        "Built-in demo wallets · one-click role swap",
+        "Let me walk you through the live demo. "
+        "We've baked three Sepolia testnet wallets directly into the app. "
+        "No MetaMask, no popups — just one click in the bottom-right to swap roles."),
+    Scene( 5, "employer",
+        "Employer · spin up a confidential company",
+        "First, as the employer, we create a company tenant. "
+        "The auditor address auto-fills from the demo bar, so you never copy a 0x string. "
+        "We set a five-minute payroll period for fast iteration."),
+    Scene( 6, "employer",
+        "Employer · top up the vault",
+        "Next, fund the company vault with ten thousand USDT. "
+        "One approval, one transfer — feels exactly like a Web2 checkout."),
+    Scene( 7, "employer",
+        "Employer · create an encrypted salary stream",
+        "Now we open a salary stream of sixty thousand USDT a year per employee. "
+        "The amount is encrypted client-side; the chain only ever sees ciphertext. "
+        "Even the salary value itself is invisible."),
+    Scene( 8, "employer",
+        "Reveal the committed payroll · one signature",
+        "Need to confirm what we've actually promised the team? "
+        "One signature and the Zama relayer hands back the plaintext. "
+        "We see fifty-nine thousand nine hundred eighty-one USDT committed. "
+        "No JSON, no hashes — just numbers."),
+    Scene( 9, "demo_bar",
+        "Swap to the Employee role · same window",
+        "Time to switch to the employee. "
+        "One click in the demo bar; the app reconnects instantly."),
+    Scene(10, "employee",
+        "Employee · one-click claim",
+        "As the employee, I see my salary stream accruing in real time. "
+        "Hit the Claim button — under the hood it fires three transactions: "
+        "an on-chain request, a KMS public decryption, and a final settlement. "
+        "I don't need to know any of that."),
+    Scene(11, "employee",
+        "Real USDT lands in the wallet",
+        "Real USDT moves into my wallet — 109.31 USDT this round. "
+        "I reveal my lifetime claimed total — also 109.31 USDT. The numbers match."),
+    Scene(12, "demo_bar",
+        "Swap to the Auditor role",
+        "Finally, let's look at the auditor's view. One more click in the demo bar."),
+    Scene(13, "auditor",
+        "Auditor · period-level access only",
+        "The auditor sees every payroll period across every delegating company. "
+        "Each period is its own ciphertext capsule — neat compliance boundary."),
+    Scene(14, "auditor",
+        "Unlock one period · KMS returns the total",
+        "Pick a period that's closed and past the audit delay, sign once to unlock. "
+        "Zama's KMS returns the total for that period: 109.31 USDT. "
+        "Exactly what the employee claimed."),
+    Scene(15, "outro",
+        "One truth · three views",
+        "Let's line them up. "
+        "The employer sees 109.31 paid out. "
+        "The employee claimed 109.31. "
+        "The auditor unlocked a period total of 109.31. "
+        "Same encrypted truth, three different decryptable views."),
+    Scene(16, "hero",
+        "Verifiable on Sepolia · no trust required",
+        "Every step you just saw runs on Sepolia for real. "
+        "All contracts are deployed and linked from the repo README. "
+        "Don't trust — verify it yourself."),
+    Scene(17, "hero",
+        "Try ShadowPay today",
+        "ShadowPay turns confidential on-chain payroll into a Web2-grade product, "
+        "shipped live on Zama's FHEVM. "
+        "Code, docs, and this video are all open source — check the repo. "
+        "Submission for the OpenBuild × Zama 5000 cUSDT bounty. Thanks for watching."),
+]
+
+SCENES: list[Scene] = SCENES_EN if LANG == "en" else SCENES_ZH
 
 
 # ────────────────────── COMMON HELPERS ──────────────────────
@@ -401,26 +497,29 @@ def write_manifest(
     starts: list[float],
     durations: list[float],
     path: Path,
+    audio_subdir: str,
 ) -> None:
     rows = ["scene\timage\tstart\tend\tmp3\tcaption\tnarration"]
     for i, scene in enumerate(scenes):
         end = starts[i] + durations[i]
         rows.append(
             f"{scene.idx}\t{scene.image}\t{starts[i]:.2f}\t{end:.2f}\t"
-            f"_audio/scene-{scene.idx:02d}.mp3\t{scene.caption}\t{scene.narration}"
+            f"{audio_subdir}/scene-{scene.idx:02d}.mp3\t{scene.caption}\t{scene.narration}"
         )
     path.write_text("\n".join(rows), encoding="utf-8")
 
 
 async def main() -> int:
-    out_dir = Path(__file__).parent / "_audio"
+    # Per-language audio subdirs so EN and ZH renders don't trample each other.
+    out_dir = Path(__file__).parent / f"_audio_{LANG}" if LANG != "zh" else Path(__file__).parent / "_audio"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    backend = BACKEND
+    default_backend = "edge" if LANG == "en" else "gitee"
+    backend = os.environ.get("SHADOWPAY_TTS", default_backend).lower()
     if backend == "auto":
         backend = await pick_backend_auto(out_dir)
 
-    print(f"Rendering {len(SCENES)} scenes with backend={backend} (Spark-TTS={GITEE_MODEL})", flush=True)
+    print(f"Rendering {len(SCENES)} scenes ({LANG}) with backend={backend}", flush=True)
 
     if backend == "gitee":
         mp3s = await render_all_gitee(SCENES, out_dir)
@@ -448,7 +547,7 @@ async def main() -> int:
     print(f"Total narrated runtime: {total:.1f}s ({total/60:.1f} min)")
 
     write_srt(SCENES, starts, durations, out_dir / "narration.srt")
-    write_manifest(SCENES, starts, durations, out_dir / "narration.txt")
+    write_manifest(SCENES, starts, durations, out_dir / "narration.txt", audio_subdir=out_dir.name)
     print(f"Wrote narration.srt and narration.txt with measured durations")
     return 0
 
