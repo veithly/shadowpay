@@ -18,7 +18,14 @@ const nextConfig: NextConfig = {
   // Empty turbopack {} signals "we accept Turbopack, no custom rules".
   // Required since Next 16 enables Turbopack by default and refuses to
   // build when a `webpack` key is present without an explicit opt-out.
-  turbopack: {},
+  // We pin the workspace root to /web/ explicitly because the repo root
+  // also has a package.json + package-lock.json (for repo-level tooling
+  // like the Playwright walkthrough recorder); without this pin Turbopack
+  // would walk upward and try to resolve `tailwindcss` from the repo
+  // root's node_modules (which doesn't exist), crashing on first request.
+  turbopack: {
+    root: __dirname,
+  },
   // Allow dev tooling (headless Chrome, screenshot scripts, the cursor browser)
   // to load /_next/* and /__nextjs_font/* from common loopback hosts. Without
   // these, Next 16 blocks the HMR socket + Geist font on cross-origin loads

@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -35,6 +36,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 from urllib.request import Request, urlopen
+
+
+# Portable ffmpeg/ffprobe (kept in user's home so the build pipeline works
+# regardless of PATH). Falls back to whatever's on PATH if missing.
+_PORTABLE_FFPROBE = Path(
+    "C:/Users/Ricky/ffmpeg-portable/ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe"
+)
+_PORTABLE_FFMPEG = Path(
+    "C:/Users/Ricky/ffmpeg-portable/ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe"
+)
+FFPROBE = (
+    str(_PORTABLE_FFPROBE) if _PORTABLE_FFPROBE.exists() else (shutil.which("ffprobe") or "ffprobe")
+)
+FFMPEG = (
+    str(_PORTABLE_FFMPEG) if _PORTABLE_FFMPEG.exists() else (shutil.which("ffmpeg") or "ffmpeg")
+)
 
 
 # ────────────────────── BACKEND CONFIG ──────────────────────
@@ -185,34 +202,45 @@ SCENES_EN: list[Scene] = [
         "The auditor address auto-fills from the demo bar, so you never copy a 0x string. "
         "We set a five-minute payroll period for fast iteration."),
     Scene( 6, "employer",
-        "Employer · top up the vault",
-        "Next, fund the company vault with ten thousand USDT. "
-        "One approval, one transfer — feels exactly like a Web2 checkout."),
+        "Employer · top up the vault · live Sepolia transaction",
+        "Next, let's fund the company vault with ten thousand USDT for real, on Sepolia. "
+        "I click the Fund ten thousand button — no MetaMask popup, the demo wallet signs in the background. "
+        "Watch the toasts walk through the two-step flow: the USDT approval first, then the actual transfer. "
+        "Both transactions confirm on-chain in about twelve seconds each. "
+        "There it is — vault topped up, encrypted total updated, all on real Sepolia."),
     Scene( 7, "employer",
         "Employer · create an encrypted salary stream",
         "Now we open a salary stream of sixty thousand USDT a year per employee. "
         "The amount is encrypted client-side; the chain only ever sees ciphertext. "
         "Even the salary value itself is invisible."),
     Scene( 8, "employer",
-        "Reveal the committed payroll · one signature",
+        "Reveal the committed payroll · live decryption",
         "Need to confirm what we've actually promised the team? "
-        "One signature and the Zama relayer hands back the plaintext. "
-        "We see fifty-nine thousand nine hundred eighty-one USDT committed. "
-        "No JSON, no hashes — just numbers."),
+        "I click Reveal on the encrypted commitment. "
+        "ShadowPay asks for one signature, and Zama's relayer fetches the plaintext "
+        "back through user-decryption — the only person who can read this number is the wallet that holds the key. "
+        "There it is — the committed payroll total decrypts in front of us. "
+        "No JSON, no hashes — just a number that only my wallet can see."),
     Scene( 9, "demo_bar",
         "Swap to the Employee role · same window",
         "Time to switch to the employee. "
         "One click in the demo bar; the app reconnects instantly."),
     Scene(10, "employee",
-        "Employee · one-click claim",
+        "Employee · one-click claim · 3 live transactions",
         "As the employee, I see my salary stream accruing in real time. "
-        "Hit the Claim button — under the hood it fires three transactions: "
-        "an on-chain request, a KMS public decryption, and a final settlement. "
-        "I don't need to know any of that."),
+        "I hit the Claim now button. "
+        "Under the hood, ShadowPay fires three transactions in sequence. "
+        "First, an on-chain request that locks the current ciphertext for decryption. "
+        "Second, a public decryption call routed through Zama's threshold KMS — "
+        "this is the slow part as the network assembles the plaintext. "
+        "Third, the final settlement transaction that transfers the decrypted USDT into my wallet. "
+        "Three signatures, three blocks, but the user only ever sees one button. "
+        "Watch the toasts walk through each step in real time."),
     Scene(11, "employee",
         "Real USDT lands in the wallet",
-        "Real USDT moves into my wallet — 109.31 USDT this round. "
-        "I reveal my lifetime claimed total — also 109.31 USDT. The numbers match."),
+        "Real USDT moves into my wallet — instantly visible in the streaming card. "
+        "I can also reveal my lifetime claimed total. "
+        "The two numbers always agree, because the cleartext was computed under encryption."),
     Scene(12, "demo_bar",
         "Swap to the Auditor role",
         "Finally, let's look at the auditor's view. One more click in the demo bar."),
@@ -221,17 +249,20 @@ SCENES_EN: list[Scene] = [
         "The auditor sees every payroll period across every delegating company. "
         "Each period is its own ciphertext capsule — neat compliance boundary."),
     Scene(14, "auditor",
-        "Unlock one period · KMS returns the total",
-        "Pick a period that's closed and past the audit delay, sign once to unlock. "
-        "Zama's KMS returns the total for that period: 109.31 USDT. "
-        "Exactly what the employee claimed."),
+        "Unlock one period · live KMS decryption",
+        "I pick a period that's closed and past its audit delay, then click Unlock. "
+        "ShadowPay submits one transaction that asks Zama's KMS to decrypt the period total. "
+        "While we wait for the chain to confirm and the KMS to return the plaintext, "
+        "notice that I never see any individual employee's salary — only the period aggregate. "
+        "There it is — the period total decrypts to a real USDT figure. "
+        "That's the auditor's only window into payroll — period sums, nothing more."),
     Scene(15, "outro",
         "One truth · three views",
         "Let's line them up. "
-        "The employer sees 109.31 paid out. "
-        "The employee claimed 109.31. "
-        "The auditor unlocked a period total of 109.31. "
-        "Same encrypted truth, three different decryptable views."),
+        "The employer sees the total committed and paid out. "
+        "The employee claims their personal total. "
+        "The auditor unlocks a period aggregate. "
+        "Same encrypted truth on chain, three different decryptable views — and every number matches."),
     Scene(16, "hero",
         "Verifiable on Sepolia · no trust required",
         "Every step you just saw runs on Sepolia for real. "
@@ -261,7 +292,7 @@ def probe_duration(audio_path: Path) -> float:
     try:
         out = subprocess.check_output(
             [
-                "ffprobe", "-v", "error",
+                FFPROBE, "-v", "error",
                 "-show_entries", "format=duration",
                 "-of", "default=noprint_wrappers=1:nokey=1",
                 str(audio_path),
@@ -279,7 +310,7 @@ def normalise_to_mp3(src: Path, dst: Path) -> None:
     that build_narrated.sh expects."""
     subprocess.check_call(
         [
-            "ffmpeg", "-y", "-loglevel", "error",
+            FFMPEG, "-y", "-loglevel", "error",
             "-i", str(src),
             "-ac", "1", "-ar", "24000",
             "-c:a", "libmp3lame", "-b:a", "96k",
@@ -413,9 +444,12 @@ async def render_all_gitee(scenes: list[Scene], out_dir: Path) -> list[Path]:
 # ────────────────────── BACKEND: EDGE-TTS ──────────────────────
 
 async def render_one_edge(scene: Scene, out_dir: Path) -> Path:
+    out_path = out_dir / f"scene-{scene.idx:02d}.mp3"
+    if out_path.exists() and out_path.stat().st_size > 1024:
+        return out_path  # resume: skip already-rendered scenes
+
     import edge_tts  # imported lazily so SAPI-only / Gitee-only runs don't need the dep
 
-    out_path = out_dir / f"scene-{scene.idx:02d}.mp3"
     communicate = edge_tts.Communicate(scene.narration, voice=EDGE_VOICE, rate=EDGE_RATE)
     await communicate.save(str(out_path))
     return out_path

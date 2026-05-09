@@ -64,17 +64,33 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 
 ---
 
-## 3.5-minute live walkthrough · real Chromium recording · English narration
+## 4:43 live walkthrough · real on-chain transactions · English narration
 
 <p align="center">
   <a href="assets/shadowpay-walkthrough-en.mp4">
-    <img src="assets/shadowpay-walkthrough-en.gif" alt="ShadowPay live walkthrough — actual Chromium recording driven by Playwright against the local Next.js dev server, narrated in English (Edge-TTS Guy Neural). 17 scenes: landing hero → problem framing → FHE solution → demo wallet bar pop-out → Employer create/fund/stream/reveal → Employee claim → Auditor unlock period → 'One truth, three views: 109.31 / 109.31 / 109.31 USDT' on Sepolia." width="100%" />
+    <img src="assets/shadowpay-walkthrough-en.gif" alt="ShadowPay live walkthrough — Playwright drives a real Chromium against the local Next.js app and fires four real Sepolia transactions: employer 'Fund 10000 USDT', employee 3-step claim (requestClaim → publicDecrypt → finalizeClaim), and auditor unlockForAudit. Every toast in the video is a real RPC confirmation." width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <sub>Full <a href="assets/shadowpay-walkthrough-en.mp4">1920×1080 walkthrough MP4 (3 min 39 s, 23 MB)</a> — <b>actual Chromium screen recording</b> driven by Playwright against the live Next.js app, narrated in English by Edge-TTS (en-US-GuyNeural). Every page navigation, hover, and demo-wallet role swap is a real interaction; the only thing the recorder doesn't fire is the on-chain signature itself. Per-scene MP3s in <code>video-teaser/_audio_en/</code>, SRT in <code>narration.srt</code>, manifest in <code>narration.txt</code>. A <a href="assets/shadowpay-teaser-narrated.mp4">3.5-minute Chinese narration with screenshot stills</a> (Spark-TTS-0.5B via Gitee AI) is also kept for ZH-language audiences, plus a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> for embeddings that ignore audio.</sub>
+  <sub>Full <a href="assets/shadowpay-walkthrough-en.mp4">1920×1080 walkthrough MP4 (4 min 43 s, 26 MB)</a> — <b>actual Chromium screen recording with live Sepolia transactions</b>. Playwright (<a href="video-teaser/record_walkthrough.py"><code>record_walkthrough.py</code></a>) drives the env-baked demo wallets through the full lifecycle: the employer clicks <i>Fund 10000 USDT</i> and waits for a real <code>approve + transfer</code> confirmation; the employer clicks <i>Reveal</i> and watches Zama's relayer return the user-decryption cleartext; the employee clicks <i>Claim now</i> and the recorder waits for the 3-tx claim flow (<code>requestClaim</code> → KMS public decryption → <code>finalizeClaim</code>) to settle; the auditor clicks <i>Unlock</i> and waits for the <code>unlockForAudit</code> period-decrypt receipt. No mocks, no manually-edited overlays. Narration is English (Edge-TTS <code>en-US-GuyNeural</code>); per-scene MP3s in <code>video-teaser/_audio_en/</code>, SRT in <code>narration.srt</code>, manifest in <code>narration.txt</code>. A <a href="assets/shadowpay-teaser-narrated.mp4">3.5-minute Chinese narration with screenshot stills</a> (Spark-TTS-0.5B via Gitee AI) is kept for ZH-language audiences, plus a <a href="assets/shadowpay-teaser.mp4">silent 21-second cut</a> for embeds that ignore audio.</sub>
 </p>
+
+<details>
+  <summary><sub><b>Verify on Etherscan — every transaction in this video is publicly indexed.</b></sub></summary>
+
+The Playwright session captured the following real txs on May 9 2026 (block range `10819816..10819827`). Click any hash to inspect on Sepolia Etherscan:
+
+| Scene | Wallet | Tx hash |
+| ----- | ------ | ------- |
+| 6 — Fund vault          | Employer | [`0xd07498…4d25`](https://sepolia.etherscan.io/tx/0xd07498c5f6007ade0b78fa5dcfcb41a2b46c727b86c805e1c0aaf8ed4e324d25) |
+| 10 — `requestClaim`     | Employee | [`0x4b68c8…c106`](https://sepolia.etherscan.io/tx/0x4b68c856767a494bbf57a91460dcc348ef57476e04083be1970408fbddc2c106) |
+| 10 — `finalizeClaim`    | Employee | [`0xb99673…a6dd`](https://sepolia.etherscan.io/tx/0xb996735d1e424f737d8d0991884e771c584c825475d0e9c1d7c0fc3b72d0a6dd) |
+| 14 — `unlockForAudit`   | Auditor  | [`0xb34149…e464`](https://sepolia.etherscan.io/tx/0xb3414954901d147d7437711cbfca153ca93b1c3077b5608f6b79421d92f5e464) |
+
+Run `node web/scripts/check-recent-tx.mjs` after any future re-recording to print the new hashes.
+
+</details>
 
 <details>
   <summary><sub><b>Rebuild from scratch</b> (≈10 min — ~2 min Edge-TTS · ~4 min recording · ~3 min stitch)</sub></summary>
@@ -83,18 +99,26 @@ ShadowPay closes that gap with **Zama's Fully Homomorphic Encryption Virtual Mac
 # 0. Start the Next.js dev server (it must stay up for the Playwright recorder)
 cd web && npx next dev -p 4013 &
 
-# 1. Generate 17 per-scene MP3s + SRT/manifest in the chosen language
+# 1. Pre-flight: confirm the demo wallets have ETH, USDT, an active stream
+#    and at least one unlockable period on Sepolia. Aborts loudly if not.
+node web/scripts/preflight-walkthrough.mjs
+
+# 2. Generate 17 per-scene MP3s + SRT/manifest in the chosen language
 #    Default backends: zh→Spark-TTS-0.5B (Gitee AI), en→Edge-TTS Guy Neural
 #    Override with SHADOWPAY_TTS={gitee,edge,sapi,auto}
 SHADOWPAY_LANG=en python video-teaser/narrate.py
 
-# 2. Drive a real Chromium session against http://localhost:4013 and record
-#    all 17 scenes to a single .webm. Each handler respects its scene budget.
+# 3. Drive a real Chromium session against http://localhost:4013 and record
+#    all 17 scenes to a single .webm. Each handler respects its scene budget;
+#    scenes 6/8/10/14 fire and wait on REAL Sepolia transactions.
 SHADOWPAY_LANG=en python video-teaser/record_walkthrough.py
 
-# 3. Transcode .webm → 1080p MP4, mix per-scene narration with adelay,
+# 4. Transcode .webm → 1080p MP4, mix per-scene narration with adelay,
 #    burn subtitles, and produce a 16-second GIF preview.
 SHADOWPAY_LANG=en python video-teaser/build_walkthrough.py
+
+# 5. (optional) Print the actual on-chain tx hashes from the recording window
+node web/scripts/check-recent-tx.mjs
 
 # (optional) For the screenshot-based ZH cut instead of a live recording:
 SHADOWPAY_LANG=zh python video-teaser/narrate.py

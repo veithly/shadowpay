@@ -70,18 +70,22 @@ def load_scenes() -> list[SceneRow]:
 def smooth_scroll(page: Page, total_pixels: int, ms: int) -> None:
     """Scroll the page by `total_pixels` over `ms` milliseconds in small
     requestAnimationFrame steps so the recorded video shows visible motion
-    rather than a single jump."""
+    rather than a single jump.
+
+    The JS promise also self-terminates after ms+1500 ms so a misbehaving
+    page (paint-blocked, infinite loop) can never wedge the recorder."""
     page.evaluate(
         """
         ([px, ms]) => new Promise(resolve => {
           const startY = window.scrollY;
           const startT = performance.now();
+          const safety = setTimeout(() => resolve(null), ms + 1500);
           function step(t) {
             const k = Math.min(1, (t - startT) / ms);
             const eased = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2;
             window.scrollTo(0, startY + px * eased);
             if (k < 1) requestAnimationFrame(step);
-            else resolve(null);
+            else { clearTimeout(safety); resolve(null); }
           }
           requestAnimationFrame(step);
         })
@@ -114,9 +118,12 @@ def click_safely(page: Page, selector: str, timeout_ms: int = 3000) -> bool:
 
 
 def is_demo_bar_open(page: Page) -> bool:
-    """Detect the dropdown by its unique 'Built-in demo wallets' header."""
+    """Detect the dropdown by its unique 'Built-in demo wallets' header.
+    Playwright's sync `is_visible` doesn't take a timeout — the dropdown
+    is rendered immediately on click so an instantaneous check is what
+    we actually want."""
     try:
-        return page.locator('text=Built-in demo wallets').first.is_visible(timeout=300)
+        return page.locator('text=Built-in demo wallets').first.is_visible()
     except Exception:
         return False
 
@@ -165,8 +172,12 @@ def pick_role(page: Page, role: str) -> None:
 
 def go(page: Page, path: str) -> None:
     target = BASE.rstrip("/") + path
-    page.goto(target, wait_until="domcontentloaded")
-    page.wait_for_timeout(800)  # give RainbowKit + wagmi a moment
+    # Use 'commit' (fires as soon as the navigation response arrives) so
+    # we don't get blocked by long-running module init in dev mode (Zama
+    # SDK / RainbowKit can keep DOMContentLoaded pending). Then sleep a
+    # bit for the React tree to settle before the scene begins acting.
+    page.goto(target, wait_until="commit", timeout=30000)
+    page.wait_for_timeout(1500)
 
 
 def wait(page: Page, seconds: float) -> None:
@@ -247,22 +258,51 @@ def scene_demo_bar_intro(page: Page, dur: float) -> None:
 
 def scene_employer_create(page: Page, dur: float) -> None:
     """Scene 5 — Employer page: companies sidebar, hero stats, focus on
-    the 'Create' affordance and the Demo Inc tenant we already deployed."""
+    the 'Create' affordance, then click the 'Zama Demo Corp' tenant so
+    later scenes (fund, reveal, claim, unlock) all act on the SAME
+    company that the auditor wallet is assigned to."""
     b = Budget(page, dur)
     b.step(lambda ms: pick_role(page, "employer"), max_ms=4000)
     b.step(lambda ms: close_demo_bar(page), max_ms=600)
     b.step(lambda ms: go(page, "/employer"), max_ms=2500)
+    # Pick the demo tenant explicitly. Its sidebar entry is a button whose
+    # accessible text contains the company name.
+    b.step(lambda ms: click_safely(page, 'button:has-text("Zama Demo Corp")', timeout_ms=ms), max_ms=2000)
+    b.settle(700)
     b.step(lambda ms: hover_safely(page, 'button:has-text("New company")', timeout_ms=ms), max_ms=1500)
-    b.settle(800)
-    b.step(lambda ms: hover_safely(page, '[class*="rounded"] >> text=ShadowPay Demo Inc', timeout_ms=ms), max_ms=1500)
     b.tail()
 
 
 def scene_employer_fund(page: Page, dur: float) -> None:
-    """Scene 6 — vault top-up affordance highlighted."""
+    """Scene 6 — vault top-up. Fires a REAL Sepolia transaction:
+    approve(MockUSDT) then transfer to vault. Waits for the success
+    toast before yielding control back to the timeline."""
     b = Budget(page, dur)
-    b.step(lambda ms: smooth_scroll(page, 300, ms=min(ms, 1500)), max_ms=2000)
-    b.step(lambda ms: hover_safely(page, 'button:has-text("Fund")', timeout_ms=ms), max_ms=1500)
+    b.step(lambda ms: smooth_scroll(page, 300, ms=min(ms, 1200)), max_ms=1500)
+    # Click the actual "Fund 10000 USDT" CTA. It may be one of several
+    # presets — pick the explicit "Fund 10000 USDT" if present, otherwise
+    # the first generic Fund button.
+    fund_buttons = [
+        'button:has-text("Fund 10000 USDT")',
+        'button:has-text("Fund 10,000 USDT")',
+        'button:has-text("Fund")',
+    ]
+    for sel in fund_buttons:
+        if click_safely(page, sel, timeout_ms=2000):
+            print("    clicked Fund button")
+            break
+    # Wait for the on-chain confirmation toast — at most the rest of our
+    # budget. The toast text may be the approve toast, the transfer toast,
+    # or finally the success "Vault topped up".
+    success_pattern = 'text=/Vault topped up|allowance ready|already approved/i'
+    try:
+        page.locator(success_pattern).first.wait_for(
+            state="visible",
+            timeout=int(b.remaining * 1000),
+        )
+        print("    saw vault success toast")
+    except Exception as exc:
+        print(f"    no success toast within budget — {exc}")
     b.tail()
 
 
@@ -276,14 +316,33 @@ def scene_employer_stream(page: Page, dur: float) -> None:
 
 
 def scene_employer_reveal(page: Page, dur: float) -> None:
-    """Scene 8 — back to overview, hover the Committed-payroll Reveal."""
+    """Scene 8 — fires a REAL Zama user-decryption: signTypedData prompt
+    is auto-approved by the env-baked demo wallet, the relayer returns
+    the cleartext, and the encrypted chip flips to a number."""
     b = Budget(page, dur)
     b.step(lambda ms: click_safely(page, 'button:has-text("Overview")', timeout_ms=ms), max_ms=2000)
-    b.settle(700)
-    b.step(lambda ms: smooth_scroll(page, -400, ms=min(ms, 1500)), max_ms=2000)
-    b.step(lambda ms: hover_safely(page, 'text=COMMITTED PAYROLL', timeout_ms=ms), max_ms=1500)
-    b.settle(1200)
-    b.step(lambda ms: hover_safely(page, 'button:has-text("Reveal")', timeout_ms=ms), max_ms=1500)
+    b.settle(600)
+    b.step(lambda ms: smooth_scroll(page, -400, ms=min(ms, 1200)), max_ms=1500)
+    # The 'COMMITTED PAYROLL' tile has its own Reveal button. We scope to
+    # that tile so we don't accidentally hit the LIFETIME PAID Reveal.
+    committed_reveal = (
+        'div:has(> :text("COMMITTED PAYROLL")) button:has-text("Reveal"), '
+        'div:has(:text("COMMITTED PAYROLL")) button:has-text("Reveal")'
+    )
+    if not click_safely(page, committed_reveal, timeout_ms=2500):
+        # Fallback: just click the first visible Reveal anywhere on the page.
+        click_safely(page, 'button:has-text("Reveal")', timeout_ms=2000)
+    print("    clicked Reveal on committed payroll")
+    # Wait for the cleartext numeric font-mono span to appear (replaces the
+    # 'encrypted' chip). Best signal: a USDT-formatted number in mono font.
+    try:
+        page.locator('span.font-mono:has-text("USDT")').first.wait_for(
+            state="visible",
+            timeout=int(b.remaining * 1000),
+        )
+        print("    cleartext rendered")
+    except Exception as exc:
+        print(f"    no cleartext within budget — {exc}")
     b.tail()
 
 
@@ -306,12 +365,28 @@ def scene_swap_to_employee(page: Page, dur: float) -> None:
 
 
 def scene_employee_claim(page: Page, dur: float) -> None:
-    """Scene 10 — Employee page, hover Claim button on the active stream."""
+    """Scene 10 — fires a REAL 3-tx claim flow on Sepolia:
+       1) requestClaim()   (~12s confirmation)
+       2) Zama publicDecrypt via relayer  (~5-15s)
+       3) finalizeClaim()  (~12s confirmation)
+    The whole sequence usually fits in ~36-50s. We block until the
+    'Claimed XX USDT' success toast or the budget runs out."""
     b = Budget(page, dur)
     b.step(lambda ms: go(page, "/employee"), max_ms=2500)
-    b.step(lambda ms: hover_safely(page, 'button:has-text("Claim")', timeout_ms=ms), max_ms=2000)
-    b.settle(1000)
-    b.step(lambda ms: smooth_scroll(page, 200, ms=min(ms, 1500)), max_ms=2000)
+    # Use 'Claim now' CTA on the first salary stream card.
+    if not click_safely(page, 'button:has-text("Claim now")', timeout_ms=3000):
+        click_safely(page, 'button:has-text("Claim")', timeout_ms=2000)
+    print("    clicked Claim now")
+    # Wait for the success toast: 'Claimed X.XX USDT'. Match leniently
+    # so any thousands separator works.
+    try:
+        page.locator('text=/Claimed [0-9.,]+ USDT/i').first.wait_for(
+            state="visible",
+            timeout=int(b.remaining * 1000),
+        )
+        print("    saw Claimed success toast")
+    except Exception as exc:
+        print(f"    no Claimed toast within budget — {exc}")
     b.tail()
 
 
@@ -350,11 +425,25 @@ def scene_auditor_overview(page: Page, dur: float) -> None:
 
 
 def scene_auditor_unlock(page: Page, dur: float) -> None:
+    """Scene 14 — fires a REAL Sepolia unlock transaction
+    (PayrollVault.unlockForAudit) on the topmost 'Ready to unlock' period.
+    Waits for the 'Period N unlocked' toast."""
     b = Budget(page, dur)
-    b.step(lambda ms: smooth_scroll(page, 200, ms=min(ms, 1200)), max_ms=1500)
-    b.step(lambda ms: hover_safely(page, 'button:has-text("Ready to unlock")', timeout_ms=ms), max_ms=1500)
-    b.settle(1200)
-    b.step(lambda ms: hover_safely(page, 'button:has-text("unlock to reveal")', timeout_ms=ms), max_ms=1500)
+    b.step(lambda ms: smooth_scroll(page, 200, ms=min(ms, 1000)), max_ms=1200)
+    # First active "Unlock" button. AlreadyUnlocked rows render a pill
+    # ("Unlocked"), not a button, so the first <button>Unlock</button>
+    # match is always the topmost ready-to-unlock period.
+    if not click_safely(page, 'button:text-is("Unlock")', timeout_ms=3000):
+        click_safely(page, 'button:has-text("Unlock")', timeout_ms=2000)
+    print("    clicked Unlock on first period")
+    try:
+        page.locator('text=/Period \\d+ unlocked/i').first.wait_for(
+            state="visible",
+            timeout=int(b.remaining * 1000),
+        )
+        print("    saw Period N unlocked success toast")
+    except Exception as exc:
+        print(f"    no unlock toast within budget — {exc}")
     b.tail()
 
 
