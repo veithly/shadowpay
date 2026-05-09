@@ -129,9 +129,18 @@ def build_audio_track(scenes: list[SceneRow], total_seconds: float, dst: Path) -
         delay_ms = int(round(s.start * 1000))
         parts.append(f"[{i}:a]adelay={delay_ms}|{delay_ms}[a{i}]")
         labels.append(f"[a{i}]")
+    # IMPORTANT: amix divides each input by N to prevent clipping ("normalize"
+    # mode). Since our 17 narration tracks NEVER overlap (each scene has its
+    # own slot on the timeline), normalize=0 gives correct unity gain — at any
+    # given moment exactly one input is non-silent, so the sum equals the
+    # original. With normalize=1 (default) we lost ~24 dB on a 17-input mix
+    # and only recovered ~6 dB with volume=2.0, leaving the final track
+    # painfully quiet. dynaudnorm afterwards rides the level so silent gaps
+    # don't push perceived loudness through the floor either.
     parts.append(
-        f"{''.join(labels)}amix=inputs={len(scenes)}:duration=longest:dropout_transition=0,"
-        f"volume=2.0[aout]"
+        f"{''.join(labels)}amix=inputs={len(scenes)}:duration=longest"
+        f":dropout_transition=0:normalize=0,"
+        f"dynaudnorm=f=200:g=15:p=0.71:m=10[aout]"
     )
     filter_complex = ";".join(parts)
     run([
