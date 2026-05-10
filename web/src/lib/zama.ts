@@ -102,17 +102,41 @@ export async function userDecryptHandles(args: {
     message: eip712.message,
   });
 
-  const result = await instance.userDecrypt(
-    handleContractPairs,
-    keypair.privateKey,
-    keypair.publicKey,
-    signature.replace(/^0x/, ""),
-    contractAddresses,
-    signerAddress,
-    startTimeStamp,
-    durationDays,
-  );
-  return result as Record<string, bigint | boolean | string>;
+  try {
+    const result = await instance.userDecrypt(
+      handleContractPairs,
+      keypair.privateKey,
+      keypair.publicKey,
+      signature.replace(/^0x/, ""),
+      contractAddresses,
+      signerAddress,
+      startTimeStamp,
+      durationDays,
+    );
+    return result as Record<string, bigint | boolean | string>;
+  } catch (err) {
+    // The SDK wraps relayer 4xx into Error.cause = { responseJson: { error: { label, message } } }.
+    // Surface the relayer's own label (e.g. "not_ready_for_decryption" vs
+    // "not_allowed_on_host_acl") so the caller can retry with intent and
+    // the user sees a precise message instead of a generic "extra beat" line.
+    const cause: any = (err as any)?.cause;
+    const relayerLabel = cause?.responseJson?.error?.label;
+    const relayerMessage = cause?.responseJson?.error?.message;
+    if (relayerLabel) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[zama userDecrypt] relayer rejected:",
+        relayerLabel,
+        relayerMessage ?? "",
+        { handles: handleContractPairs.map((h) => h.handle), signerAddress },
+      );
+      const e2 = new Error(`${relayerLabel}: ${relayerMessage ?? ""}`.trim());
+      (e2 as any).label = relayerLabel;
+      (e2 as any).cause = cause;
+      throw e2;
+    }
+    throw err;
+  }
 }
 
 export type PublicDecryptOutput = {

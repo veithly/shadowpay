@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/brand-mark";
+import { WalletPill } from "@/components/wallet-pill";
 
 const NAV = [
   { href: "/", label: "Home" },
@@ -50,11 +50,7 @@ export function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <ConnectButton
-              accountStatus={{ smallScreen: "avatar", largeScreen: "address" }}
-              chainStatus="icon"
-              showBalance={{ smallScreen: false, largeScreen: true }}
-            />
+            <WalletPill />
           </div>
         </div>
       </div>

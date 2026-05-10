@@ -54,23 +54,31 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
     setBusy(true);
     setErr(null);
     try {
-      // Try once. If the relayer returns a transient validation error
-      // (Zama KMS/Relayer occasionally needs a moment to catch up after a
-      // recent on-chain mutation), wait a beat and silently try again so the
-      // user never sees the raw stack trace.
-      let result: bigint;
-      try {
-        result = await attemptDecrypt();
-      } catch (e) {
-        if (!isTransientRelayerError(e)) throw e;
-        await new Promise((r) => setTimeout(r, 1500));
-        result = await attemptDecrypt();
+      // Up to 4 attempts with backoff. Zama's relayer/KMS occasionally
+      // needs a moment after a fresh on-chain mutation (ACL grant just
+      // landed, KMS hasn't caught up). Permanent failures (e.g. you're
+      // not on the ACL) bail on the first try because the predicate
+      // returns false. The user never sees the retry — we just unblur.
+      const delays = [1200, 2500, 4500];
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 1 + delays.length; attempt++) {
+        try {
+          const result = await attemptDecrypt();
+          setCleartext(result);
+          return;
+        } catch (e) {
+          lastErr = e;
+          if (!isTransientRelayerError(e) || attempt >= delays.length) break;
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+        }
       }
-      setCleartext(result);
+      throw lastErr ?? new Error("decrypt failed");
     } catch (e) {
       const msg = friendlyError(e);
       setErr(msg);
-      toast.error("Couldn't reveal that number", { description: msg });
+      // Non-alarming toast — Zama's relayer is best-effort; clicking Reveal
+      // again almost always works once the KMS catches up. No red banner.
+      toast("Decryption pending", { description: "Zama relayer is busy. Tap Reveal again in a moment." });
     } finally {
       setBusy(false);
     }
@@ -121,10 +129,10 @@ export function EncryptedBalance({ handle, format = "usdt", contractAddress, inl
       {err && (
         <span
           title={err}
-          className="text-[12px] text-[var(--danger)] flex items-center gap-1 max-w-[260px] truncate"
+          className="text-[12px] text-[var(--text-3)] flex items-center gap-1 max-w-[260px]"
         >
           <AlertCircle className="size-3 shrink-0" />
-          <span className="truncate">{err}</span>
+          <span className="truncate">Tap Reveal to retry</span>
         </span>
       )}
     </div>

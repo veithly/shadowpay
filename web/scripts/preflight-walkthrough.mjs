@@ -171,6 +171,7 @@ const COL = {
 function color(c, s) { return `${c}${s}${COL.reset}`; }
 
 const MIN_GAS_ETH        = parseEther("0.0015");        // 3 txs of dust at 30 gwei
+const TOPUP_USDT_TO      = parseUnits("100000", 6);      // mint TO this level when low (5x the demo's 10000)
 const FUND_USDT_TARGET   = parseUnits("10000", 6);      // demo "Fund 10000 USDT" button
 const REQUIRED_USDT_KEEP = parseUnits("10000", 6);      // employer needs to start with at least this
 
@@ -234,23 +235,25 @@ async function main() {
   const usdtBal = await pub.readContract({
     address: MOCK_USDT, abi: USDT_ABI, functionName: "balanceOf", args: [employer.address],
   });
+  // Auto-mint defaults ON — we want a fully primed environment with one
+  // command. Set SHADOWPAY_AUTOMINT=0 to opt out and just check the level.
+  const autoMintEnabled = process.env.SHADOWPAY_AUTOMINT !== "0";
   if (usdtBal >= REQUIRED_USDT_KEEP) {
     pass("USDT balance", `${formatUnits(usdtBal, 6)} USDT (≥ ${formatUnits(REQUIRED_USDT_KEEP, 6)})`);
+  } else if (autoMintEnabled) {
+    info(`current ${formatUnits(usdtBal, 6)} USDT  <  needed ${formatUnits(REQUIRED_USDT_KEEP, 6)}`);
+    const wallet = createWalletClient({ account: employer, chain: sepolia, transport: http(RPC_URL) });
+    const need = TOPUP_USDT_TO - usdtBal;
+    info(`auto-minting ${formatUnits(need, 6)} USDT to employer (target ${formatUnits(TOPUP_USDT_TO, 6)} USDT, set SHADOWPAY_AUTOMINT=0 to skip)…`);
+    const hash = await wallet.writeContract({
+      address: MOCK_USDT, abi: USDT_ABI, functionName: "mint",
+      args: [employer.address, need],
+    });
+    const rc = await pub.waitForTransactionReceipt({ hash });
+    pass("minted", `tx ${hash} block ${rc.blockNumber}`);
   } else {
     info(`current ${formatUnits(usdtBal, 6)} USDT  <  needed ${formatUnits(REQUIRED_USDT_KEEP, 6)}`);
-    if (process.env.SHADOWPAY_AUTOMINT === "1") {
-      const wallet = createWalletClient({ account: employer, chain: sepolia, transport: http(RPC_URL) });
-      const need = REQUIRED_USDT_KEEP - usdtBal;
-      info(`auto-minting ${formatUnits(need, 6)} USDT to employer (SHADOWPAY_AUTOMINT=1)…`);
-      const hash = await wallet.writeContract({
-        address: MOCK_USDT, abi: USDT_ABI, functionName: "mint",
-        args: [employer.address, need],
-      });
-      const rc = await pub.waitForTransactionReceipt({ hash });
-      pass("minted", `tx ${hash} block ${rc.blockNumber}`);
-    } else {
-      fail("USDT short", "set SHADOWPAY_AUTOMINT=1 to auto-mint with this script");
-    }
+    fail("USDT short", "remove SHADOWPAY_AUTOMINT=0 to auto-mint with this script");
   }
 
   // ── Companies (employer ownership + auditor mapping) ───────────────

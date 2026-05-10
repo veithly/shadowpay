@@ -148,9 +148,15 @@ export function friendlyError(e: unknown): string {
     return "Wallet got out of sync. Reset your account in MetaMask → Advanced and retry.";
   if (/timeout|RPC|503|502|504/i.test(msg))
     return "Sepolia RPC was slow. The transaction may have gone through — refresh in a moment.";
-  // Zama relayer transient validation hiccup — usually resolved by a single retry.
-  // The raw error text is enormous and dumps internal POST URLs, so we always
-  // collapse it to a one-liner.
+  // Relayer-specific labels surfaced by web/src/lib/zama.ts.
+  const label: string | undefined = (e as any)?.label;
+  if (label === "not_allowed_on_host_acl")
+    return "This wallet isn't on the on-chain ACL for that ciphertext, so the relayer won't decrypt it.";
+  if (label === "not_ready_for_decryption")
+    return "Ciphertext is still propagating to the KMS — give it a few more seconds.";
+  if (label === "rate_limited" || label === "protocol_overload")
+    return "Zama's relayer is throttling requests — try again in a moment.";
+  // Generic Zama relayer transient validation hiccup — usually resolved by a single retry.
   if (/validation failed|requestValidity|USER_DECRYPT|relayer|kms|coprocessor/i.test(msg))
     return "Encrypted decryption took an extra beat. Tap Reveal again — that almost always works.";
   if (/0x[0-9a-fA-F]{4,}/.test(msg) && msg.length > 120)
@@ -158,10 +164,17 @@ export function friendlyError(e: unknown): string {
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
 }
 
-/** True if an error from the Zama relayer looks transient and worth retrying. */
+/** True if an error from the Zama relayer looks transient and worth retrying.
+ *  Permanent errors like `not_allowed_on_host_acl` are NOT retried — they
+ *  mean the wallet simply isn't on the ACL and no amount of waiting helps. */
 export function isTransientRelayerError(e: unknown): boolean {
+  const label: string | undefined = (e as any)?.label;
+  if (label === "not_allowed_on_host_acl") return false; // hard ACL miss
+  if (label === "not_ready_for_decryption") return true; // KMS still syncing
+  if (label === "rate_limited" || label === "protocol_overload") return true;
+  if (label === "validation_failed") return false; // bad signature/payload
   const raw = (e as any)?.shortMessage || (e as any)?.message || String(e || "");
-  return /validation failed|requestValidity|USER_DECRYPT retry|fetch|timeout|503|502|504|network/i.test(
+  return /validation failed|requestValidity|USER_DECRYPT retry|fetch|timeout|503|502|504|network|not_ready/i.test(
     String(raw),
   );
 }

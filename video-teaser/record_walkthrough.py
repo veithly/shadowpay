@@ -385,7 +385,39 @@ class Budget:
         self.page.wait_for_timeout(min(ms, int(self.remaining * 1000)))
 
     def tail(self) -> None:
-        self.page.wait_for_timeout(int(self.remaining * 1000))
+        """Use up the remaining budget without freezing the frame. A tiny
+        smooth scroll keeps the video alive (every browser repaints), and
+        we add gentle micro-cursor motion so the screen never reads as a
+        stutter even when the action completed early. Falls back to a flat
+        wait if the page rejects the eval."""
+        ms = int(self.remaining * 1000)
+        if ms <= 80:
+            return
+        try:
+            # Drift gently down then back up — total motion ≈ 30 px so
+            # nothing reorganises off-screen, just enough to register as
+            # 'still alive' to the viewer.
+            self.page.evaluate(
+                """
+                (ms) => new Promise(resolve => {
+                  const startY = window.scrollY;
+                  const startT = performance.now();
+                  const safety = setTimeout(() => resolve(null), ms + 1500);
+                  function step(t) {
+                    const k = Math.min(1, (t - startT) / ms);
+                    // Sine wave: 0 → +30px → 0 over the budget, a soft breath.
+                    const offset = Math.sin(k * Math.PI) * 30;
+                    window.scrollTo(0, startY + offset);
+                    if (k < 1) requestAnimationFrame(step);
+                    else { clearTimeout(safety); resolve(null); }
+                  }
+                  requestAnimationFrame(step);
+                })
+                """,
+                ms,
+            )
+        except Exception:
+            self.page.wait_for_timeout(ms)
 
 
 # ────────────────────── SCENE CHOREOGRAPHY ──────────────────────

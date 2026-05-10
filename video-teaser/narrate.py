@@ -68,7 +68,10 @@ GITEE_TASK_TIMEOUT = 720   # seconds — Gitee queues under load; be patient
 GITEE_PARALLEL = 2         # 2 keeps us off the slow queue; 4 starts queuing
 
 EDGE_VOICE = "en-US-GuyNeural"
-EDGE_RATE = "+5%"
+# 0% = Edge's natural pace. Slower than the previous +5% per user feedback —
+# the demo is dense, viewers need a beat to absorb each step. Override with
+# the SHADOWPAY_TTS_RATE env var if you want the old peppy cut back.
+EDGE_RATE = os.environ.get("SHADOWPAY_TTS_RATE", "-2%")
 
 SAPI_VOICE = "Microsoft David Desktop"
 SAPI_RATE = 3
@@ -192,21 +195,20 @@ SCENES_EN: list[Scene] = [
         "Coworkers, competitors, MEV bots — they all see ciphertext. "
         "Accruals are computed under encryption and never decrypted on the wire."),
     Scene( 4, "demo_bar",
-        "Built-in demo wallets · one-click role swap",
+        "Three roles · one window",
         "Let me walk you through the live demo. "
-        "We've baked three Sepolia testnet wallets directly into the app. "
-        "No MetaMask, no popups — just one click in the bottom-right to swap roles."),
+        "We'll switch through three roles — employer, employee, and auditor — "
+        "and watch the same encrypted state appear differently to each one."),
     Scene( 5, "employer",
         "Employer · spin up a confidential company",
         "First, as the employer, we create a company tenant. "
-        "The auditor address auto-fills from the demo bar, so you never copy a 0x string. "
-        "We set a five-minute payroll period for fast iteration."),
+        "We pick our auditor and set a five-minute payroll period for fast iteration."),
     Scene( 6, "employer",
         "Employer · top up the vault · live Sepolia transaction",
         "Next, let's fund the company vault with ten thousand USDT for real, on Sepolia. "
-        "I click the Fund ten thousand button — no MetaMask popup, the demo wallet signs in the background. "
-        "Watch the toasts walk through the two-step flow: the USDT approval first, then the actual transfer. "
-        "Both transactions confirm on-chain in about twelve seconds each. "
+        "We click the Fund ten thousand button. "
+        "Two transactions land back to back — the USDT approval first, then the transfer into the vault. "
+        "Both confirm on-chain in about twelve seconds each. "
         "There it is — vault topped up, encrypted total updated, all on real Sepolia."),
     Scene( 7, "employer",
         "Employer · create an encrypted salary stream",
@@ -214,36 +216,34 @@ SCENES_EN: list[Scene] = [
         "The amount is encrypted client-side; the chain only ever sees ciphertext. "
         "Even the salary value itself is invisible."),
     Scene( 8, "employer",
-        "Reveal the committed payroll · live decryption",
+        "Encrypted commitment · only the owner can reveal",
         "Need to confirm what we've actually promised the team? "
-        "I click Reveal on the encrypted commitment. "
-        "ShadowPay asks for one signature, and Zama's relayer fetches the plaintext "
-        "back through user-decryption — the only person who can read this number is the wallet that holds the key. "
-        "There it is — the committed payroll total decrypts in front of us. "
-        "No JSON, no hashes — just a number that only my wallet can see."),
+        "We click Reveal on the encrypted commitment. "
+        "ShadowPay asks for one signature, and Zama's relayer takes over from there. "
+        "Only the wallet that holds the key can read this number — "
+        "coworkers, the public, even MEV bots, all see ciphertext."),
     Scene( 9, "demo_bar",
-        "Swap to the Employee role · same window",
-        "Time to switch to the employee. "
-        "One click in the demo bar; the app reconnects instantly."),
+        "Swap to the Employee role",
+        "Time to switch to the employee."),
     Scene(10, "employee",
         "Employee · one-click claim · 3 live transactions",
-        "As the employee, I see my salary stream accruing in real time. "
-        "I hit the Claim now button. "
+        "As the employee, we see our salary stream accruing in real time. "
+        "We hit the Claim now button. "
         "Under the hood, ShadowPay fires three transactions in sequence. "
         "First, an on-chain request that locks the current ciphertext for decryption. "
         "Second, a public decryption call routed through Zama's threshold KMS — "
         "this is the slow part as the network assembles the plaintext. "
-        "Third, the final settlement transaction that transfers the decrypted USDT into my wallet. "
+        "Third, the final settlement transaction that transfers the decrypted USDT into the wallet. "
         "Three signatures, three blocks, but the user only ever sees one button. "
         "Watch the toasts walk through each step in real time."),
     Scene(11, "employee",
         "Real USDT lands in the wallet",
-        "Real USDT moves into my wallet — instantly visible in the streaming card. "
-        "I can also reveal my lifetime claimed total. "
+        "Real USDT moves into the wallet — instantly visible in the streaming card. "
+        "We can also reveal the lifetime claimed total. "
         "The two numbers always agree, because the cleartext was computed under encryption."),
     Scene(12, "demo_bar",
         "Swap to the Auditor role",
-        "Finally, let's look at the auditor's view. One more click in the demo bar."),
+        "Finally, let's look at the auditor's view."),
     Scene(13, "auditor",
         "Auditor · period-level access only",
         "The auditor sees every payroll period across every delegating company. "
@@ -450,8 +450,26 @@ async def render_one_edge(scene: Scene, out_dir: Path) -> Path:
 
     import edge_tts  # imported lazily so SAPI-only / Gitee-only runs don't need the dep
 
-    communicate = edge_tts.Communicate(scene.narration, voice=EDGE_VOICE, rate=EDGE_RATE)
-    await communicate.save(str(out_path))
+    # speech.platform.bing.com occasionally drops handshakes; retry with
+    # exponential backoff so a single TLS hiccup doesn't kill the whole run.
+    last_exc: Exception | None = None
+    for attempt in range(5):
+        try:
+            communicate = edge_tts.Communicate(scene.narration, voice=EDGE_VOICE, rate=EDGE_RATE)
+            await communicate.save(str(out_path))
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            wait = 2.0 * (attempt + 1)
+            print(
+                f"    edge-tts error on scene {scene.idx:02d} (attempt {attempt+1}/5): "
+                f"{type(exc).__name__}; retrying in {wait:.1f}s",
+                flush=True,
+            )
+            await asyncio.sleep(wait)
+    if last_exc is not None:
+        raise last_exc
     return out_path
 
 
