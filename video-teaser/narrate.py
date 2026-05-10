@@ -234,7 +234,6 @@ SCENES_EN: list[Scene] = [
         "Second, a public decryption call routed through Zama's threshold KMS — "
         "this is the slow part as the network assembles the plaintext. "
         "Third, the final settlement transaction that transfers the decrypted USDT into the wallet. "
-        "Three signatures, three blocks, but the user only ever sees one button. "
         "Watch the toasts walk through each step in real time."),
     Scene(11, "employee",
         "Real USDT lands in the wallet",

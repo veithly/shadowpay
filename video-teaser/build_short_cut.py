@@ -122,9 +122,9 @@ CLIPS: list[Clip] = [
     Clip(
         # Start ~1s before the Claim click (catches the saffron pulse on the
         # 'Claim now' button), end ~3s past the toast which lives in scene 11.
-        5, 142.0, 180.0,
-        "Step three. The employee clicks Claim now. Three real on-chain transactions fire in sequence: requestClaim accrues under FHE, the KMS publicly decrypts the amount, and finalizeClaim transfers USDT. No JSON, no hashes, just one button.",
-        "Employee claim: 3 real Sepolia txs, one button",
+        5, 142.0, 175.0,
+        "Step three. The employee clicks Claim now. Three real on-chain transactions fire in sequence: requestClaim accrues under FHE, the KMS publicly decrypts the amount, and finalizeClaim transfers USDT.",
+        "Employee claim: 3 real Sepolia txs in sequence",
     ),
     Clip(
         # Start at the top of scene 14 (so the company-pick + Unlock
@@ -133,12 +133,12 @@ CLIPS: list[Clip] = [
         # is the longest single-action clip on purpose: viewers need to
         # SEE the period status flip from "Ready to unlock" to "Unlocked"
         # for the auditor scene to mean anything.
-        6, 205.0, 233.0,
+        6, 200.0, 222.0,
         "Step four. The auditor wallet. Once the audit delay elapses, the auditor unlocks a closed period. The KMS reveals the period total — and only the period total. No live payroll. No individual salaries. Compliance without surveillance.",
         "Auditor unlocks period totals only",
     ),
     Clip(
-        7, 270.0, 279.0,
+        7, 258.0, 267.5,
         "One ciphertext. Three views: employer, employee, auditor. All on Sepolia. All open source. ShadowPay.",
         "One ciphertext, three views — Sepolia, open source",
     ),
