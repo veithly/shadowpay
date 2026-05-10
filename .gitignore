@@ -68,6 +68,18 @@ temp/
 *.local
 scratch/
 
+# Pitch / submission materials live outside the public repo
+SUBMISSION.md
+.release-notes.md
+notes.md
+task_plan.md
+assets/
+video-teaser/
+video-hyperframes/
+docs/DEMO_SCRIPT.md
+docs/recording-script.md
+docs/recording-setup.md
+
 # Lockfiles you choose NOT to commit (we keep package-lock.json)
 **/yarn.lock
 **/pnpm-lock.yaml

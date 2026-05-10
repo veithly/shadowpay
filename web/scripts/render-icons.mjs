@@ -6,10 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const repoRoot = path.resolve(root, "..");
 
-const svgPath = path.resolve(repoRoot, "assets/logo.svg");
-const ogPath = path.resolve(repoRoot, "assets/og-card-1200x630.png");
+const svgPath = path.resolve(root, "public/brand/logo.svg");
 
 if (!fs.existsSync(svgPath)) {
   console.error("Missing SVG:", svgPath);
@@ -34,15 +32,4 @@ for (const t of targets) {
   console.log("✓", path.relative(root, t.out), `${t.size}x${t.size}`);
 }
 
-if (fs.existsSync(ogPath)) {
-  const ogOut = path.resolve(root, "src/app/opengraph-image.png");
-  const twOut = path.resolve(root, "src/app/twitter-image.png");
-  fs.copyFileSync(ogPath, ogOut);
-  fs.copyFileSync(ogPath, twOut);
-  console.log("✓ src/app/opengraph-image.png");
-  console.log("✓ src/app/twitter-image.png");
-} else {
-  console.warn("(skipped) og-card-1200x630.png not found at", ogPath);
-}
-
-console.log("\nDone — Next.js will pick up icon.svg / apple-icon.png / opengraph-image.png automatically.");
+console.log("\nDone — Next.js will pick up icon.svg / apple-icon.png automatically.");
